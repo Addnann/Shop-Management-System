@@ -1,25 +1,22 @@
 {
   "name": "shop-management-system",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Addnann/Shop-Management-System.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/Addnann/Shop-Management-System/issues"
-  },
-  "homepage": "https://github.com/Addnann/Shop-Management-System#readme",
-  "dependencies": {
-    "cors": "^2.8.6",
-    "express": "^5.3.0"
+  "main": "electron-main.js",
+ "scripts": {
+  "start": "electron .",
+  "build-exe": "electron-builder --win portable"
+},
+  "build": {
+    "appId": "com.shop.management",
+    "productName": "Shop Management System",
+    "win": {
+      "target": "portable"
+    },
+    "files": [
+      "**/*",
+      "!**/*.db",
+      "!**/*.db-wal",
+      "!**/*.db-shm"
+    ]
   }
 }

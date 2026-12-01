@@ -1,0 +1,14 @@
+directories:
+  output: dist
+  buildResources: build
+appId: com.shop.management
+productName: Shop Management System
+win:
+  target: portable
+files:
+  - filter:
+      - '**/*'
+      - '!**/*.db'
+      - '!**/*.db-wal'
+      - '!**/*.db-shm'
+electronVersion: 45.5.0
