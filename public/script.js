@@ -1,6 +1,5 @@
 /**
- * দোকান হিসাব (Dokan Hisab) - Modular POS & Inventory Application
- * Structured into State, Helpers, Billing, Customers, Inventory, Reports & Print modules.
+ * দোকান হিসাব (Dokan Hisab) - Frontend Connected to Node.js + Express REST API
  */
 
 'use strict';
@@ -36,9 +35,43 @@ const Utils = {
 };
 
 /* ==========================================================================
-   2. APPLICATION STATE & STORAGE
+   2. API CLIENT & APPLICATION STATE
    ========================================================================== */
-const STORAGE_KEY = 'dokan';
+const API = {
+  async request(url, options = {}) {
+    const res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options,
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'সার্ভার অনুরোধ ব্যর্থ হয়েছে');
+    }
+    return data;
+  },
+
+  getState: () => API.request('/api/state'),
+  updateShopName: (name) =>
+    API.request('/api/shop', { method: 'PUT', body: JSON.stringify({ name }) }),
+
+  addProduct: (payload) =>
+    API.request('/api/products', { method: 'POST', body: JSON.stringify(payload) }),
+  updateProduct: (id, payload) =>
+    API.request(`/api/products/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteProduct: (id) =>
+    API.request(`/api/products/${id}`, { method: 'DELETE' }),
+
+  createSale: (payload) =>
+    API.request('/api/sales', { method: 'POST', body: JSON.stringify(payload) }),
+
+  collectDue: (id, amount) =>
+    API.request(`/api/customers/${id}/collect-due`, {
+      method: 'POST',
+      body: JSON.stringify({ amount }),
+    }),
+  deleteCustomer: (id) =>
+    API.request(`/api/customers/${id}`, { method: 'DELETE' }),
+};
 
 const Store = {
   db: {
@@ -49,22 +82,13 @@ const Store = {
   },
   cart: [],
 
-  load() {
+  async sync() {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (saved && typeof saved === 'object') {
-        this.db = { ...this.db, ...saved };
-      }
+      const state = await API.getState();
+      this.db = { ...this.db, ...state };
     } catch (err) {
-      console.error('Failed to load database from localStorage:', err);
-    }
-  },
-
-  save() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.db));
-    } catch (err) {
-      console.error('Failed to save database to localStorage:', err);
+      console.error('Failed to sync with backend:', err);
+      Utils.showToast('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে!');
     }
   },
 
@@ -79,12 +103,17 @@ const Store = {
    3. NAVIGATION & SHOP HEADER MODULE
    ========================================================================== */
 const HeaderNav = {
+  _saveTimer: null,
+
   init() {
     const shopInput = $('#shopName');
     shopInput.value = Store.db.name;
     shopInput.addEventListener('input', (e) => {
       Store.db.name = e.target.value;
-      Store.save();
+      clearTimeout(this._saveTimer);
+      this._saveTimer = setTimeout(() => {
+        API.updateShopName(Store.db.name).catch((err) => Utils.showToast(err.message));
+      }, 400);
     });
 
     $$('.nav-btn').forEach((btn) => {
@@ -248,74 +277,42 @@ const BillingModule = {
     this.render();
   },
 
-  completeSale(shouldPrint) {
+  async completeSale(shouldPrint) {
     if (!Store.cart.length) {
       Utils.showToast('বিলে এখনো কোনো পণ্য যোগ করা হয়নি!');
       return;
     }
 
     const totals = this.calculateTotals();
-    const custInput = {
-      name: $('#cName').value.trim(),
-      phone: $('#cPhone').value.trim(),
-      addr: $('#cAddr').value.trim(),
-    };
-
-    let customerId = null;
-    if (custInput.name || custInput.phone) {
-      let existing = Store.db.customers.find(
-        (c) =>
-          (custInput.phone && c.phone === custInput.phone) ||
-          (!custInput.phone && c.name === custInput.name)
-      );
-
-      if (existing) {
-        existing.name = custInput.name || existing.name;
-        existing.phone = custInput.phone || existing.phone;
-        existing.addr = custInput.addr || existing.addr;
-      } else {
-        existing = { id: Date.now(), ...custInput };
-        Store.db.customers.push(existing);
-      }
-      customerId = existing.id;
-    }
-
-    // Deduct stock quantities
-    Store.cart.forEach((item) => {
-      if (item.pid) {
-        const prod = Store.db.products.find((p) => p.id === item.pid);
-        if (prod) {
-          prod.stock = Math.max(0, prod.stock - item.qty);
-        }
-      }
-    });
-
-    const saleRecord = {
-      id: Date.now(),
-      date: new Date().toISOString(),
-      cid: customerId,
-      cust: custInput,
-      items: Store.cart.map((item) => ({ ...item })),
+    const payload = {
+      cust: {
+        name: $('#cName').value.trim(),
+        phone: $('#cPhone').value.trim(),
+        addr: $('#cAddr').value.trim(),
+      },
+      items: Store.cart,
       disc: totals.discount,
       total: totals.total,
       paid: Math.min(totals.paid, totals.total),
     };
 
-    Store.db.sales.unshift(saleRecord);
-    Store.save();
+    try {
+      const saleRecord = await API.createSale(payload);
+      await Store.sync();
+      ReceiptModule.show(saleRecord);
+      this.resetForm();
+      App.renderAll();
+      Utils.showToast('বিল সার্ভারে সংরক্ষিত হয়েছে!');
 
-    ReceiptModule.show(saleRecord);
-    this.resetForm();
-    App.renderAll();
-    Utils.showToast('বিল সফলভাবে সংরক্ষিত হয়েছে!');
-
-    if (shouldPrint) {
-      setTimeout(() => ReceiptModule.print(), 300);
+      if (shouldPrint) {
+        setTimeout(() => ReceiptModule.print(), 300);
+      }
+    } catch (err) {
+      Utils.showToast(err.message);
     }
   },
 
   render() {
-    // Update datalists
     $('#nameList').innerHTML = Store.db.customers
       .map((c) => `<option value="${Utils.escapeHtml(c.name)}" label="${Utils.escapeHtml(c.phone || '')}">`)
       .join('');
@@ -465,36 +462,37 @@ const CustomerModule = {
     BillingModule.fillCustomer(Store.db.customers[index]);
   },
 
-  collectDue(index) {
+  async collectDue(index) {
     const customer = Store.db.customers[index];
     const totalDue = Store.getCustomerDue(customer.id);
     const input = prompt(`কত টাকা বকেয়া আদায় হলো? (মোট বাকি: ${Utils.currency(totalDue)})`);
-    let amount = Number(input);
+    const amount = Number(input);
 
     if (!(amount > 0)) return;
-    amount = Math.min(amount, totalDue);
 
-    for (let i = Store.db.sales.length - 1; i >= 0 && amount > 0; i--) {
-      const sale = Store.db.sales[i];
-      if (sale.cid === customer.id && sale.total > sale.paid) {
-        const pay = Math.min(amount, sale.total - sale.paid);
-        sale.paid += pay;
-        amount -= pay;
-      }
+    try {
+      await API.collectDue(customer.id, amount);
+      await Store.sync();
+      App.renderAll();
+      Utils.showToast('বকেয়া টাকা সফলভাবে সমন্বয় করা হয়েছে।');
+    } catch (err) {
+      Utils.showToast(err.message);
     }
-
-    Store.save();
-    App.renderAll();
-    Utils.showToast('বকেয়া টাকা সফলভাবে সমন্বয় করা হয়েছে।');
   },
 
-  deleteCustomer(index) {
+  async deleteCustomer(index) {
     const customer = Store.db.customers[index];
-    if (confirm(`"${customer.name}"-কে তালিকা থেকে মুছে ফেলবেন? (আগের বিলের হিসাব সংরক্ষিত থাকবে)`)) {
-      Store.db.customers.splice(index, 1);
-      Store.save();
+    if (!confirm(`"${customer.name}"-কে তালিকা থেকে মুছে ফেলবেন? (আগের বিলের হিসাব সংরক্ষিত থাকবে)`)) {
+      return;
+    }
+
+    try {
+      await API.deleteCustomer(customer.id);
+      await Store.sync();
       App.renderAll();
       Utils.showToast('ক্রেতা তালিকা থেকে মুছে ফেলা হয়েছে।');
+    } catch (err) {
+      Utils.showToast(err.message);
     }
   },
 
@@ -543,7 +541,7 @@ const InventoryModule = {
     $('#pAdd').addEventListener('click', () => this.addProduct());
   },
 
-  addProduct() {
+  async addProduct() {
     const name = $('#pName').value.trim();
     if (!name) {
       Utils.showToast('পণ্যের নাম লিখুন।');
@@ -551,33 +549,46 @@ const InventoryModule = {
       return;
     }
 
-    Store.db.products.push({
-      id: 'p' + Date.now(),
-      name,
-      buy: Math.max(0, Number($('#pBuy').value) || 0),
-      sell: Math.max(0, Number($('#pSell').value) || 0),
-      stock: Math.max(0, parseInt($('#pStock').value, 10) || 0),
-    });
+    try {
+      await API.addProduct({
+        name,
+        buy: Number($('#pBuy').value) || 0,
+        sell: Number($('#pSell').value) || 0,
+        stock: parseInt($('#pStock').value, 10) || 0,
+      });
 
-    ['#pName', '#pBuy', '#pSell', '#pStock'].forEach((sel) => ($(sel).value = ''));
-    Store.save();
-    App.renderAll();
-    Utils.showToast('নতুন পণ্য স্টকে যোগ করা হয়েছে।');
+      ['#pName', '#pBuy', '#pSell', '#pStock'].forEach((sel) => ($(sel).value = ''));
+      await Store.sync();
+      App.renderAll();
+      Utils.showToast('নতুন পণ্য স্টকে যোগ করা হয়েছে।');
+    } catch (err) {
+      Utils.showToast(err.message);
+    }
   },
 
-  updateProduct(index, field, value) {
-    Store.db.products[index][field] = Math.max(0, Number(value) || 0);
-    Store.save();
-    this.render();
-  },
-
-  deleteProduct(index) {
+  async updateProduct(index, field, value) {
     const product = Store.db.products[index];
-    if (confirm(`"${product.name}" পণ্যটি তালিকা থেকে মুছে ফেলবেন?`)) {
-      Store.db.products.splice(index, 1);
-      Store.save();
+    try {
+      await API.updateProduct(product.id, { [field]: Math.max(0, Number(value) || 0) });
+      await Store.sync();
+      this.render();
+      Utils.showToast('তথ্য আপডেট হয়েছে');
+    } catch (err) {
+      Utils.showToast(err.message);
+    }
+  },
+
+  async deleteProduct(index) {
+    const product = Store.db.products[index];
+    if (!confirm(`"${product.name}" পণ্যটি তালিকা থেকে মুছে ফেলবেন?`)) return;
+
+    try {
+      await API.deleteProduct(product.id);
+      await Store.sync();
       App.renderAll();
       Utils.showToast('পণ্যটি মুছে ফেলা হয়েছে।');
+    } catch (err) {
+      Utils.showToast(err.message);
     }
   },
 
@@ -687,8 +698,8 @@ const ReportModule = {
    9. APPLICATION BOOTSTRAP
    ========================================================================== */
 const App = {
-  init() {
-    Store.load();
+  async init() {
+    await Store.sync();
     HeaderNav.init();
     BillingModule.init();
     ReceiptModule.init();
@@ -704,11 +715,9 @@ const App = {
   },
 };
 
-// Expose modules globally for inline event handlers
 window.BillingModule = BillingModule;
 window.CustomerModule = CustomerModule;
 window.InventoryModule = InventoryModule;
 window.ReportModule = ReportModule;
 
-// Start the application
 App.init();
