@@ -1,67 +1,139 @@
+
 const express = require('express');
 const router = express.Router();
+
 const { readDb, writeDb } = require('../utils/db');
 
-// GET all products
+const validMoney = (v) =>
+    v === undefined ||
+    (Number.isFinite(Number(v)) && Number(v) >= 0);
+
+const validStock = (v) =>
+    v === undefined ||
+    (Number.isInteger(Number(v)) && Number(v) >= 0);
+
+// Get all products
 router.get('/', (req, res) => {
-  const db = readDb();
-  res.json(db.products);
+    res.json(readDb().products);
 });
 
-// POST add new product
+// Add product
 router.post('/', (req, res) => {
-  const { name, buy, sell, stock } = req.body;
-  if (!name || !String(name).trim()) {
-    return res.status(400).json({ error: 'পণ্যের নাম আবশ্যক।' });
-  }
+    const {
+        name,
+        buy = 0,
+        sell,
+        stock = 0
+    } = req.body || {};
 
-  const db = readDb();
-  const newProduct = {
-    id: 'p' + Date.now(),
-    name: String(name).trim(),
-    buy: Math.max(0, Number(buy) || 0),
-    sell: Math.max(0, Number(sell) || 0),
-    stock: Math.max(0, parseInt(stock, 10) || 0)
-  };
+    if (!name || !String(name).trim()) {
+        return res.status(400).json({
+            error: 'পণ্যের নাম আবশ্যক।'
+        });
+    }
 
-  db.products.push(newProduct);
-  writeDb(db);
-  res.status(201).json(newProduct);
+    if (
+        !validMoney(buy) ||
+        !validMoney(sell) ||
+        sell === undefined ||
+        !validStock(stock)
+    ) {
+        return res.status(400).json({
+            error: 'ক্রয়মূল্য, বিক্রয়মূল্য ও স্টকের পরিমাণ সঠিকভাবে দিন।'
+        });
+    }
+
+    const db = readDb();
+
+    const newProduct = {
+        id: `p${Date.now()}${Math.random().toString(36).slice(2, 7)}`,
+        name: String(name).trim(),
+        buy: Number(buy),
+        sell: Number(sell),
+        stock: Number(stock)
+    };
+
+    db.products.push(newProduct);
+
+    writeDb(db);
+
+    res.status(201).json(newProduct);
 });
 
-// PUT update product (buy, sell, stock, name)
+// Update product
 router.put('/:id', (req, res) => {
-  const { id } = req.params;
-  const { name, buy, sell, stock } = req.body;
-  const db = readDb();
+    const {
+        name,
+        buy,
+        sell,
+        stock
+    } = req.body || {};
 
-  const product = db.products.find((p) => p.id === id);
-  if (!product) {
-    return res.status(404).json({ error: 'পণ্য খুঁজে পাওয়া যায়নি।' });
-  }
+    if (
+        !validMoney(buy) ||
+        !validMoney(sell) ||
+        !validStock(stock) ||
+        (name !== undefined && !String(name).trim())
+    ) {
+        return res.status(400).json({
+            error: 'পণ্যের তথ্য সঠিকভাবে দিন।'
+        });
+    }
 
-  if (name !== undefined) product.name = String(name).trim();
-  if (buy !== undefined) product.buy = Math.max(0, Number(buy) || 0);
-  if (sell !== undefined) product.sell = Math.max(0, Number(sell) || 0);
-  if (stock !== undefined) product.stock = Math.max(0, Number(stock) || 0);
+    const db = readDb();
 
-  writeDb(db);
-  res.json(product);
+    const product = db.products.find(
+        p => String(p.id) === String(req.params.id)
+    );
+
+    if (!product) {
+        return res.status(404).json({
+            error: 'পণ্য খুঁজে পাওয়া যায়নি।'
+        });
+    }
+
+    if (name !== undefined) {
+        product.name = String(name).trim();
+    }
+
+    if (buy !== undefined) {
+        product.buy = Number(buy);
+    }
+
+    if (sell !== undefined) {
+        product.sell = Number(sell);
+    }
+
+    if (stock !== undefined) {
+        product.stock = Number(stock);
+    }
+
+    writeDb(db);
+
+    res.json(product);
 });
 
-// DELETE product
+// Delete product
 router.delete('/:id', (req, res) => {
-  const { id } = req.params;
-  const db = readDb();
-  const initialLen = db.products.length;
-  db.products = db.products.filter((p) => p.id !== id);
+    const db = readDb();
 
-  if (db.products.length === initialLen) {
-    return res.status(404).json({ error: 'পণ্য খুঁজে পাওয়া যায়নি।' });
-  }
+    const before = db.products.length;
 
-  writeDb(db);
-  res.json({ success: true });
+    db.products = db.products.filter(
+        p => String(p.id) !== String(req.params.id)
+    );
+
+    if (db.products.length === before) {
+        return res.status(404).json({
+            error: 'পণ্য খুঁজে পাওয়া যায়নি।'
+        });
+    }
+
+    writeDb(db);
+
+    res.json({
+        success: true
+    });
 });
 
 module.exports = router;

@@ -1,11 +1,21 @@
+
 {
   "name": "shop-management-system",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "description": "Shop Management System",
   "main": "electron-main.js",
- "scripts": {
-  "start": "electron .",
-  "build-exe": "electron-builder --win portable"
-},
+  "scripts": {
+    "start": "electron .",
+    "start-server": "node server.js",
+    "build-exe": "electron-builder --win portable"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
   "build": {
     "appId": "com.shop.management",
     "productName": "Shop Management System",
@@ -16,7 +26,10 @@
       "**/*",
       "!**/*.db",
       "!**/*.db-wal",
-      "!**/*.db-shm"
-    ]
+      "!**/*.db-shm",
+      "!**/.git/**",
+      "!**/node_modules/.cache/**"
+    ],
+    "asar": true
   }
 }

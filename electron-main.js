@@ -1,26 +1,51 @@
+
 const { app, BrowserWindow } = require('electron');
 const path = require('path');
 
-// আপনার বর্তমান Express সার্ভার চালু করা
-require('./server.js');
+// Store writable database outside app.asar
+process.env.SHOP_DATA_DIR = path.join(
+    app.getPath('userData'),
+    'data'
+);
+
+const { server } = require('./server');
 
 function createWindow() {
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    title: 'Shop Management System',
-    autoHideMenuBar: true, // ওপরের অপ্রয়োজনীয় মেনু বার লুকানোর জন্য
-    webPreferences: {
-      nodeIntegration: false
-    }
-  });
+    const win = new BrowserWindow({
+        width: 1280,
+        height: 800,
 
-  // সার্ভার চালু হওয়ার পর লোকালহোস্ট লোড করা
-  win.loadURL('http://localhost:3000');
+        minWidth: 900,
+        minHeight: 600,
+
+        title: 'Shop Management System',
+
+        autoHideMenuBar: true,
+
+        webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true
+        }
+    });
+
+    win.loadURL('http://127.0.0.1:3000');
 }
 
-app.whenReady().then(createWindow);
+// Start application after server is ready
+app.whenReady().then(() => {
+    if (server.listening) {
+        createWindow();
+    } else {
+        server.once('listening', createWindow);
+    }
+});
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+    if (process.platform !== 'darwin') {
+        app.quit();
+    }
+});
+
+app.on('before-quit', () => {
+    server.close();
 });
