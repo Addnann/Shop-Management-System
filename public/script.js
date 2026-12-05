@@ -1,8 +1,17 @@
 /**
- * দোকান হিসাব (Dokan Hisab) - Frontend Connected to Node.js + Express REST API
+ * Dewan Computer - Frontend Connected to Node.js + Express REST API
  */
 
 'use strict';
+
+const SHOP_INFO = {
+  name: 'Dewan Computer',
+  brandRed: 'Dewan',
+  brandBlue: 'Computer',
+  address: 'Kacharigath Bazar, Dohar, Dhaka',
+  phone: '01640809945',
+  email: 'abirdewan0164080@gmail.com',
+};
 
 /* ==========================================================================
  1. DOM & FORMATTING UTILITIES
@@ -13,6 +22,10 @@ const $$ = (selector) => document.querySelectorAll(selector);
 const Utils = {
   currency: (amount) => '৳ ' + Number(amount || 0).toLocaleString('bn-BD'),
   number: (num) => Number(num || 0).toLocaleString('bn-BD'),
+  amount: (num) => {
+    const val = Number(num || 0);
+    return Number.isInteger(val) ? String(val) : val.toFixed(2);
+  },
   escapeHtml: (str) =>
     String(str ?? '').replace(/[&<>"']/g, (char) => ({
       '&': '&amp;',
@@ -26,6 +39,13 @@ const Utils = {
       dateStyle: 'medium',
       timeStyle: 'short',
     }),
+  formatShortDate: (isoString) => {
+    const d = new Date(isoString || Date.now());
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const year = d.getFullYear();
+    return `${day}/${month}/${year}`;
+  },
   showToast: (message) => {
     const toast = $('#toast');
     toast.textContent = message;
@@ -81,7 +101,7 @@ const API = {
 
 const Store = {
   db: {
-    name: '',
+    name: SHOP_INFO.name,
     products: [],
     sales: [],
     customers: [],
@@ -92,6 +112,10 @@ const Store = {
     try {
       const state = await API.getState();
       this.db = { ...this.db, ...state };
+      if (!this.db.name || this.db.name !== SHOP_INFO.name) {
+        this.db.name = SHOP_INFO.name;
+        API.updateShopName(SHOP_INFO.name).catch(() => {});
+      }
     } catch (err) {
       console.error('Failed to sync with backend:', err);
       Utils.showToast('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে!');
@@ -109,19 +133,7 @@ const Store = {
  3. NAVIGATION & SHOP HEADER MODULE
  ========================================================================== */
 const HeaderNav = {
-  _saveTimer: null,
-
   init() {
-    const shopInput = $('#shopName');
-    shopInput.value = Store.db.name;
-    shopInput.addEventListener('input', (e) => {
-      Store.db.name = e.target.value;
-      clearTimeout(this._saveTimer);
-      this._saveTimer = setTimeout(() => {
-        API.updateShopName(Store.db.name).catch((err) => Utils.showToast(err.message));
-      }, 400);
-    });
-
     $$('.nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => this.switchTab(btn.dataset.tab));
     });
@@ -394,47 +406,85 @@ const ReceiptModule = {
   },
 
   show(sale) {
-    const subtotal = sale.items.reduce((sum, item) => sum + item.price * item.qty, 0);
     const cust = sale.cust || {};
-    const due = sale.total - sale.paid;
+    const due = Math.max(0, Number(sale.total || 0) - Number(sale.paid || 0));
+    const dueText = due === 0 ? '000' : Utils.amount(due);
+
+    const rowsHtml = sale.items
+      .map(
+        (item, idx) => `
+        <tr class="item-row">
+          <td class="col-sl">${idx + 1}</td>
+          <td class="col-desc">${Utils.escapeHtml(item.name)}</td>
+          <td class="col-qty">${Utils.amount(item.qty)}</td>
+          <td class="col-rate">${Utils.amount(item.price)}</td>
+          <td class="col-amt">${Utils.amount(item.price * item.qty)}</td>
+        </tr>`
+      )
+      .join('');
 
     $('#receipt').innerHTML = `
-      <h3>${Utils.escapeHtml(Store.db.name || 'দোকান মেমো')}</h3>
-      <div class="receipt-meta">${Utils.formatDate(sale.date)}</div>
-      <div class="receipt-cust">
-        ${cust.name ? `<div><strong>ক্রেতা:</strong> ${Utils.escapeHtml(cust.name)}</div>` : ''}
-        ${cust.phone ? `<div><strong>মোবাইল:</strong> ${Utils.escapeHtml(cust.phone)}</div>` : ''}
-        ${cust.addr ? `<div><strong>ঠিকানা:</strong> ${Utils.escapeHtml(cust.addr)}</div>` : ''}
+      <div class="inv-header">
+        <div class="inv-brand">
+          <span class="brand-red">${Utils.escapeHtml(SHOP_INFO.brandRed)}</span>
+          <span class="brand-blue">${Utils.escapeHtml(SHOP_INFO.brandBlue)}</span>
+        </div>
+        <div class="inv-date">Date: ${Utils.escapeHtml(Utils.formatShortDate(sale.date))}</div>
       </div>
-      <table>
+
+      <div class="inv-meta">
+        <div>${Utils.escapeHtml(SHOP_INFO.address)}</div>
+        <div>Phone No: ${Utils.escapeHtml(SHOP_INFO.phone)}</div>
+        <div>E-mail: ${Utils.escapeHtml(SHOP_INFO.email)}</div>
+      </div>
+
+      <div class="inv-bill-to-title">Built in to:</div>
+      <div class="inv-customer-grid">
+        <div class="inv-cust-left">
+          <div>Name : ${Utils.escapeHtml(cust.name || '')}</div>
+          <div>Address: ${Utils.escapeHtml(cust.addr || '')}</div>
+        </div>
+        <div class="inv-cust-right">
+          <div>Phone No: ${Utils.escapeHtml(cust.phone || '')}</div>
+        </div>
+      </div>
+
+      <table class="inv-table">
         <thead>
           <tr>
-            <th>পণ্য</th>
-            <th class="num">দর</th>
-            <th class="num">পরিমাণ</th>
-            <th class="num">মোট</th>
+            <th class="col-sl">SL</th>
+            <th class="col-desc">Item Description</th>
+            <th class="col-qty">Quantity</th>
+            <th class="col-rate">Rate</th>
+            <th class="col-amt">Total Amount</th>
           </tr>
         </thead>
         <tbody>
-          ${sale.items
-            .map(
-              (item) => `
-            <tr>
-              <td>${Utils.escapeHtml(item.name)}</td>
-              <td class="num">${Utils.number(item.price)}</td>
-              <td class="num">${Utils.number(item.qty)}</td>
-              <td class="num">${Utils.number(item.price * item.qty)}</td>
-            </tr>`
-            )
-            .join('')}
+          ${rowsHtml}
+          <tr class="inv-summary-row">
+            <td colspan="3" rowspan="3" class="inv-blank-cell"></td>
+            <td class="inv-summary-label">Total</td>
+            <td class="inv-summary-val">${Utils.amount(sale.total)}</td>
+          </tr>
+          <tr class="inv-summary-row">
+            <td class="inv-summary-label">Paid:</td>
+            <td class="inv-summary-val">${Utils.amount(sale.paid)}</td>
+          </tr>
+          <tr class="inv-summary-row">
+            <td class="inv-summary-label">Due</td>
+            <td class="inv-summary-val">${dueText}</td>
+          </tr>
         </tbody>
       </table>
-      <div class="receipt-line"><span>মোট:</span><span>${Utils.currency(subtotal)}</span></div>
-      <div class="receipt-line"><span>ছাড়:</span><span>${Utils.currency(sale.disc)}</span></div>
-      <div class="receipt-line total"><b>সর্বমোট প্রদেয়:</b><b>${Utils.currency(sale.total)}</b></div>
-      <div class="receipt-line"><span>নগদ জমা:</span><span>${Utils.currency(sale.paid)}</span></div>
-      ${due > 0 ? `<div class="receipt-line" style="color:#dc2626"><b>বকেয়া:</b><b>${Utils.currency(due)}</b></div>` : ''}
-      <p class="receipt-footer">ধন্যবাদ, আবার আসবেন!</p>
+
+      <div class="inv-sign-row">
+        <div class="inv-sign-box">
+          <div class="inv-sign-line"></div>
+          <div class="inv-sign-text">Signature</div>
+        </div>
+      </div>
+
+      <div class="inv-thank-you">Thank You</div>
     `;
 
     const panel = $('#receiptPanel');
@@ -452,8 +502,8 @@ const ReceiptModule = {
 
     pageStyle.textContent =
       $('#pSize').value === '80'
-        ? '@page{size:80mm auto;margin:3mm}@media print{#receipt{width:74mm!important;font-size:12px}}'
-        : '@page{size:A4;margin:15mm}@media print{#receipt{width:120mm!important}}';
+        ? '@page{size:80mm auto;margin:3mm}@media print{#receipt{width:74mm!important;max-width:74mm!important;padding:8px!important;font-size:11px}}'
+        : '@page{size:A4;margin:12mm}@media print{#receipt{width:100%!important;max-width:none!important;padding:10px!important}}';
 
     window.print();
   },

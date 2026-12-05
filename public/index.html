@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>দোকান হিসাব — স্মার্ট POS ও ইনভেন্টরি</title>
+  <title>Dewan Computer — স্মার্ট POS ও ইনভেন্টরি</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -17,9 +17,8 @@
         <div class="brand-icon" aria-hidden="true">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
         </div>
-        <div class="brand-input-wrap">
-          <input id="shopName" type="text" aria-label="দোকানের নাম" placeholder="আপনার দোকানের নাম লিখুন...">
-          <span class="edit-badge">এডিটযোগ্য</span>
+        <div class="brand-title-wrap">
+          <span id="shopNameDisplay" class="shop-title"><span class="ui-brand-main">Dewan</span> <span class="ui-brand-accent">Computer</span></span>
         </div>
       </div>
 
@@ -156,15 +155,15 @@
             <h2>রসিদ প্রিভিউ</h2>
             <div class="receipt-controls">
               <select id="pSize" aria-label="কাগজের মাপ">
-                <option value="80">POS থার্মাল (৮০ মিমি)</option>
                 <option value="a4">সাধারণ কাগজ (A4)</option>
+                <option value="80">POS থার্মাল (৮০ মিমি)</option>
               </select>
               <button type="button" class="btn btn-primary" id="bPrint">প্রিন্ট করুন</button>
               <button type="button" class="btn btn-ghost" id="bCloseReceipt">বন্ধ করুন</button>
             </div>
           </div>
           <div class="receipt-stage">
-            <div id="receipt" class="receipt-paper"></div>
+            <div id="receipt" class="receipt-paper invoice-sheet"></div>
           </div>
         </div>
       </section>

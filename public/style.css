@@ -1,6 +1,6 @@
 /* ==========================================================================
-   1. DESIGN TOKENS & THEME VARIABLES
-   ========================================================================== */
+ 1. DESIGN TOKENS & THEME VARIABLES
+ ========================================================================== */
 :root {
   --font-sans: "Hind Siliguri", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
 
@@ -76,8 +76,8 @@
 }
 
 /* ==========================================================================
-   2. RESET & BASE STYLES
-   ========================================================================== */
+ 2. RESET & BASE STYLES
+ ========================================================================== */
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -100,8 +100,8 @@ h2 {
 }
 
 /* ==========================================================================
-   3. APP SHELL & HEADER NAVIGATION
-   ========================================================================== */
+ 3. APP SHELL & HEADER NAVIGATION
+ ========================================================================== */
 .app-shell {
   max-width: 1180px;
   margin: 0 auto;
@@ -141,44 +141,34 @@ h2 {
   flex-shrink: 0;
 }
 
-.brand-input-wrap {
+.brand-title-wrap {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex: 1;
   min-width: 0;
 }
 
-#shopName {
-  font-family: inherit;
-  font-size: 21px;
+.shop-title {
+  font-family: var(--font-sans);
+  font-size: 23px;
   font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.ui-brand-main {
   color: var(--text-primary);
-  background: transparent;
-  border: 1px solid transparent;
-  border-bottom: 2px dashed var(--border-color);
-  border-radius: 6px;
-  padding: 4px 8px;
-  width: 100%;
-  min-width: 0;
-  transition: border-color 0.2s, background-color 0.2s;
 }
 
-#shopName:hover,
-#shopName:focus {
-  background: var(--bg-subtle);
-  border-color: var(--accent);
-  outline: none;
+.ui-brand-accent {
+  color: var(--accent);
 }
 
-.edit-badge {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  background: var(--bg-input);
-  padding: 2px 8px;
-  border-radius: 99px;
-  white-space: nowrap;
+.brand-red {
+  color: #dc1414;
+}
+
+.brand-blue {
+  color: #264878;
 }
 
 .main-nav {
@@ -219,8 +209,8 @@ h2 {
 }
 
 /* ==========================================================================
-   4. LAYOUT GRIDS & CARDS
-   ========================================================================== */
+ 4. LAYOUT GRIDS & CARDS
+ ========================================================================== */
 .tab-section {
   display: none;
   animation: fadeIn 0.2s ease-out;
@@ -280,8 +270,8 @@ h2 {
 }
 
 /* ==========================================================================
-   5. FORMS, INPUTS & BUTTONS
-   ========================================================================== */
+ 5. FORMS, INPUTS & BUTTONS
+ ========================================================================== */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -430,8 +420,8 @@ input:focus, select:focus {
 }
 
 /* ==========================================================================
-   6. TABLES, BADGES & CHECKOUT SUMMARY
-   ========================================================================== */
+ 6. TABLES, BADGES & CHECKOUT SUMMARY
+ ========================================================================== */
 .table-wrap {
   overflow-x: auto;
   border-radius: var(--radius-sm);
@@ -541,8 +531,8 @@ input:focus, select:focus {
 }
 
 /* ==========================================================================
-   7. KPI STATS CARDS (REPORT TAB)
-   ========================================================================== */
+ 7. KPI STATS CARDS (REPORT TAB)
+ ========================================================================== */
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -581,8 +571,8 @@ input:focus, select:focus {
 }
 
 /* ==========================================================================
-   8. RECEIPT PREVIEW & PRINT MEDIA
-   ========================================================================== */
+ 8. RECEIPT PREVIEW & INVOICE TEMPLATE
+ ========================================================================== */
 .receipt-section {
   margin-top: 20px;
 }
@@ -599,79 +589,170 @@ input:focus, select:focus {
 }
 
 .receipt-stage {
-  background: var(--bg-subtle);
+  background: #e5e7eb;
   padding: 24px 16px;
   border-radius: var(--radius-md);
   display: flex;
   justify-content: center;
+  overflow-x: auto;
 }
 
-.receipt-paper {
+.invoice-sheet {
   background: #ffffff;
-  color: #111827;
+  color: #111111;
+  font-family: Georgia, "Times New Roman", serif;
   width: 100%;
-  max-width: 360px;
-  padding: 20px 18px;
-  border-radius: 4px;
+  max-width: 760px;
+  padding: 28px 34px 24px;
+  border-radius: 2px;
   box-shadow: var(--shadow-lg);
-  border-top: 4px solid #0f766e;
-  font-size: 13.5px;
+  line-height: 1.38;
 }
 
-.receipt-paper h3 {
-  text-align: center;
-  margin: 0 0 2px;
-  font-size: 19px;
+.inv-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.receipt-meta {
-  text-align: center;
-  font-size: 12.5px;
-  color: #4b5563;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px dashed #9ca3af;
+.inv-brand {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
 }
 
-.receipt-cust {
+.inv-date {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111111;
+  white-space: nowrap;
+}
+
+.inv-meta {
+  margin-top: 6px;
   font-size: 13px;
-  margin-bottom: 8px;
+  line-height: 1.35;
+  color: #111111;
 }
 
-.receipt-paper table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 10px 0;
+.inv-bill-to-title {
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #111111;
 }
 
-.receipt-paper th,
-.receipt-paper td {
-  padding: 5px 2px;
-  border-bottom: 1px dotted #9ca3af;
-  font-size: 13px;
-  color: #111827;
-}
-
-.receipt-line {
+.inv-customer-grid {
   display: flex;
   justify-content: space-between;
-  padding: 2px 0;
-}
-
-.receipt-line.total {
-  border-top: 1.5px solid #111827;
+  gap: 24px;
   margin-top: 4px;
-  padding-top: 4px;
-  font-size: 15px;
+  margin-bottom: 14px;
+  font-size: 13.5px;
+  color: #111111;
 }
 
-.receipt-footer {
+.inv-cust-left {
+  flex: 1;
+}
+
+.inv-cust-right {
+  min-width: 230px;
+  text-align: left;
+}
+
+.inv-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #111111;
+  font-size: 13px;
+  color: #111111;
+}
+
+.inv-table th {
+  background: #0092f3;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13.5px;
+  border: 1px solid #111111;
+  padding: 6px 8px;
   text-align: center;
-  margin: 14px 0 0;
-  padding-top: 8px;
-  border-top: 1px dashed #9ca3af;
-  font-size: 12.5px;
-  color: #374151;
+}
+
+.inv-table td {
+  border: 1px solid #111111;
+  padding: 5px 8px;
+  vertical-align: middle;
+}
+
+.inv-table .col-sl {
+  width: 48px;
+  text-align: center;
+}
+
+.inv-table .col-desc {
+  text-align: left;
+}
+
+.inv-table .col-qty {
+  width: 96px;
+  text-align: center;
+}
+
+.inv-table .col-rate {
+  width: 120px;
+  text-align: center;
+}
+
+.inv-table .col-amt {
+  width: 136px;
+  text-align: center;
+}
+
+.inv-blank-cell {
+  background: #ffffff;
+}
+
+.inv-summary-label {
+  font-weight: 700;
+  text-align: left;
+  padding-left: 10px !important;
+}
+
+.inv-summary-val {
+  font-weight: 700;
+  text-align: center;
+}
+
+.inv-sign-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 64px;
+  padding-right: 16px;
+}
+
+.inv-sign-box {
+  width: 185px;
+  text-align: center;
+}
+
+.inv-sign-line {
+  border-top: 1px solid #111111;
+  margin-bottom: 4px;
+}
+
+.inv-sign-text {
+  font-size: 16px;
+  color: #111111;
+}
+
+.inv-thank-you {
+  margin-top: 22px;
+  text-align: center;
+  font-size: 14px;
+  color: #dc1414;
 }
 
 /* Toast Notification */
@@ -709,5 +790,14 @@ input:focus, select:focus {
     max-width: none;
     box-shadow: none;
     border: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .inv-table th {
+    background: #0092f3 !important;
+    color: #ffffff !important;
+  }
+  .inv-thank-you {
+    color: #dc1414 !important;
   }
 }
