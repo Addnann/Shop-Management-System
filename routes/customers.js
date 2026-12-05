@@ -1,146 +1,62 @@
-
+'use strict';
 const express = require('express');
+const { db, round2 } = require('../database');
+
 const router = express.Router();
+const EPS = 0.005;
 
-const { readDb, writeDb } = require('../utils/db');
+const dueOf = (cid) =>
+  db.prepare('SELECT COALESCE(SUM(total - paid), 0) AS due FROM sales WHERE cid = ?').get(cid).due;
 
-// Get all customers
 router.get('/', (req, res) => {
-    res.json(readDb().customers);
+  res.json(db.prepare('SELECT id, name, phone, addr FROM customers ORDER BY id').all());
 });
 
-// Collect customer due
+// বাকি আদায়: সবচেয়ে পুরনো বিল আগে শোধ হবে
 router.post('/:id/collect-due', (req, res) => {
-    const customerId = String(req.params.id);
+  const cid = Number(req.params.id);
+  let amount = round2(req.body && req.body.amount);
+  if (!(amount > 0)) return res.status(400).json({ error: 'সঠিক টাকার পরিমাণ দিন।' });
 
-    let amount = Number(
-        req.body && req.body.amount
-    );
+  if (!db.prepare('SELECT 1 FROM customers WHERE id = ?').get(cid)) {
+    return res.status(404).json({ error: 'ক্রেতা খুঁজে পাওয়া যায়নি।' });
+  }
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-        return res.status(400).json({
-            error: 'সঠিক টাকার পরিমাণ দিন।'
-        });
+  const result = db.transaction(() => {
+    const totalDue = round2(dueOf(cid));
+    if (totalDue <= EPS) return { error: 'এই ক্রেতার কোনো বকেয়া নেই।' };
+
+    amount = Math.min(amount, totalDue);
+    const collected = amount;
+    const unpaid = db
+      .prepare('SELECT id, total, paid FROM sales WHERE cid = ? AND total - paid > ? ORDER BY date ASC, id ASC')
+      .all(cid, EPS);
+    const upd = db.prepare('UPDATE sales SET paid = ? WHERE id = ?');
+
+    for (const sale of unpaid) {
+      if (amount <= 0) break;
+      const pay = Math.min(amount, round2(sale.total - sale.paid));
+      upd.run(round2(sale.paid + pay), sale.id);
+      amount = round2(amount - pay);
     }
+    return { collected };
+  })();
 
-    const db = readDb();
-
-    const customer = db.customers.find(
-        c => String(c.id) === customerId
-    );
-
-    if (!customer) {
-        return res.status(404).json({
-            error: 'ক্রেতা খুঁজে পাওয়া যায়নি।'
-        });
-    }
-
-    const totalDue = db.sales
-        .filter(s => String(s.cid) === customerId)
-        .reduce(
-            (sum, s) =>
-                sum + Math.max(
-                    0,
-                    Number(s.total) - Number(s.paid)
-                ),
-            0
-        );
-
-    if (totalDue <= 0) {
-        return res.status(400).json({
-            error: 'এই ক্রেতার কোনো বকেয়া নেই।'
-        });
-    }
-
-    if (amount > totalDue + 0.001) {
-        return res.status(400).json({
-            error: `আদায়ের পরিমাণ মোট বকেয়া ${totalDue.toFixed(2)} টাকার বেশি হতে পারবে না।`
-        });
-    }
-
-    let remaining = amount;
-
-    // Collect payment from latest sales first
-    for (
-        let i = db.sales.length - 1;
-        i >= 0 && remaining > 0.000001;
-        i--
-    ) {
-        const sale = db.sales[i];
-
-        if (
-            String(sale.cid) === customerId &&
-            Number(sale.total) > Number(sale.paid)
-        ) {
-            const due =
-                Number(sale.total) - Number(sale.paid);
-
-            const payment = Math.min(
-                remaining,
-                due
-            );
-
-            sale.paid = Math.round(
-                (Number(sale.paid) + payment + Number.EPSILON) * 100
-            ) / 100;
-
-            remaining = Math.max(
-                0,
-                remaining - payment
-            );
-        }
-    }
-
-    writeDb(db);
-
-    res.json({
-        success: true,
-        collected: amount
-    });
+  if (result.error) return res.status(400).json({ error: result.error });
+  res.json({ success: true, collected: result.collected });
 });
 
-// Delete customer
+// বকেয়া থাকলে ক্রেতা মোছা যাবে না (নাহলে বাকির হিসাব হারিয়ে যায়)
 router.delete('/:id', (req, res) => {
-    const customerId = String(req.params.id);
-
-    const db = readDb();
-
-    const customer = db.customers.find(
-        c => String(c.id) === customerId
-    );
-
-    if (!customer) {
-        return res.status(404).json({
-            error: 'ক্রেতা খুঁজে পাওয়া যায়নি।'
-        });
-    }
-
-    const due = db.sales
-        .filter(s => String(s.cid) === customerId)
-        .reduce(
-            (sum, s) =>
-                sum + Math.max(
-                    0,
-                    Number(s.total) - Number(s.paid)
-                ),
-            0
-        );
-
-    if (due > 0.001) {
-        return res.status(409).json({
-            error: 'এই ক্রেতার বকেয়া টাকা আছে। বকেয়া আদায়ের আগে ক্রেতাকে মুছে ফেলা যাবে না।'
-        });
-    }
-
-    db.customers = db.customers.filter(
-        c => String(c.id) !== customerId
-    );
-
-    writeDb(db);
-
-    res.json({
-        success: true
-    });
+  const cid = Number(req.params.id);
+  if (!db.prepare('SELECT 1 FROM customers WHERE id = ?').get(cid)) {
+    return res.status(404).json({ error: 'ক্রেতা খুঁজে পাওয়া যায়নি।' });
+  }
+  if (dueOf(cid) > EPS) {
+    return res.status(400).json({ error: 'এই ক্রেতার বকেয়া আছে। আগে বাকি আদায় করুন, তারপর মুছুন।' });
+  }
+  db.prepare('DELETE FROM customers WHERE id = ?').run(cid);
+  res.json({ success: true });
 });
 
 module.exports = router;

@@ -1,31 +1,19 @@
-
+'use strict';
 const express = require('express');
+const { getState, getShopName, setShopName } = require('../database');
+
 const router = express.Router();
 
-const { readDb, writeDb } = require('../utils/db');
-
-// Get complete shop data
+// GET /api/state -> পুরো ডেটা (দোকানের নাম, পণ্য, ক্রেতা, বিক্রি)
 router.get('/state', (req, res) => {
-    const db = readDb();
-    res.json(db);
+  res.json(getState());
 });
 
-// Update shop name
+// PUT /api/shop -> দোকানের নাম পরিবর্তন
 router.put('/shop', (req, res) => {
-    const { name } = req.body;
-
-    const db = readDb();
-
-    db.name = typeof name === 'string'
-        ? name.trim()
-        : '';
-
-    writeDb(db);
-
-    res.json({
-        success: true,
-        name: db.name
-    });
+  const name = typeof (req.body || {}).name === 'string' ? req.body.name.trim().slice(0, 100) : '';
+  setShopName(name);
+  res.json({ success: true, name: getShopName() });
 });
 
 module.exports = router;

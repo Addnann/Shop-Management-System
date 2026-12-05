@@ -1,203 +1,170 @@
-
+'use strict';
 const express = require('express');
+const { db, round2, getSaleById } = require('../database');
+
 const router = express.Router();
+const EPS = 0.005;
 
-const { readDb, writeDb } = require('../utils/db');
+const finiteNonNegative = (v) => Number.isFinite(Number(v)) && Number(v) >= 0;
 
-const finiteNonNegative = (value) =>
-    Number.isFinite(Number(value)) && Number(value) >= 0;
-
-// Get all sales
+// GET /api/sales -> সব বিক্রির তালিকা
 router.get('/', (req, res) => {
-    res.json(readDb().sales);
+  const saleRows = db.prepare('SELECT * FROM sales ORDER BY date DESC, id DESC').all();
+  const itemRows = db.prepare('SELECT * FROM sale_items ORDER BY id').all();
+  const byId = new Map(
+    saleRows.map((s) => [
+      s.id,
+      {
+        id: s.id,
+        date: s.date,
+        cid: s.cid,
+        cust: { name: s.cust_name, phone: s.cust_phone, addr: s.cust_addr },
+        items: [],
+        disc: s.disc,
+        total: s.total,
+        paid: s.paid,
+      },
+    ])
+  );
+  for (const it of itemRows) {
+    const sale = byId.get(it.sale_id);
+    if (sale) {
+      sale.items.push({ pid: it.pid, name: it.name, price: it.price, buy: it.buy, qty: it.qty });
+    }
+  }
+  res.json([...byId.values()]);
 });
 
-// Create new sale
+// POST /api/sales -> নতুন বিল তৈরি
 router.post('/', (req, res) => {
-    const {
-        cust,
-        items,
-        disc = 0,
-        paid = 0
-    } = req.body || {};
+  const { cust, items, disc = 0, paid } = req.body || {};
 
-    if (!Array.isArray(items) || items.length === 0) {
-        return res.status(400).json({
-            error: 'বিলে কোনো পণ্য নেই।'
-        });
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'বিলে কোনো পণ্য নেই।' });
+  }
+  if (!finiteNonNegative(disc) || (paid !== undefined && !finiteNonNegative(paid))) {
+    return res.status(400).json({ error: 'ডিসকাউন্ট ও জমার পরিমাণ সঠিক হতে হবে।' });
+  }
+
+  const normalizedItems = [];
+  const requestedQty = new Map();
+
+  for (const item of items) {
+    const name = String(item.name || '').trim().slice(0, 120);
+    const qty = Number(item.qty);
+    const price = round2(item.price);
+    const buy = round2(item.buy || 0);
+
+    if (!name || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0 || buy < 0) {
+      return res.status(400).json({ error: 'পণ্যের নাম, দাম ও পরিমাণ সঠিকভাবে দিন।' });
     }
 
-    if (
-        !finiteNonNegative(disc) ||
-        !finiteNonNegative(paid)
-    ) {
-        return res.status(400).json({
-            error: 'ডিসকাউন্ট ও জমার পরিমাণ সঠিক হতে হবে।'
-        });
+    let product = null;
+    if (item.pid !== null && item.pid !== undefined && item.pid !== '') {
+      product = db.prepare('SELECT id, name, buy, sell, stock FROM products WHERE id = ?').get(Number(item.pid));
+      if (!product) {
+        return res.status(400).json({ error: `পণ্যটি স্টকে পাওয়া যায়নি: ${name}` });
+      }
+      requestedQty.set(product.id, (requestedQty.get(product.id) || 0) + qty);
     }
 
-    const db = readDb();
+    normalizedItems.push({
+      pid: product ? product.id : null,
+      name,
+      price,
+      buy: product ? round2(product.buy) : buy,
+      qty,
+    });
+  }
 
-    const normalizedItems = [];
-    const requestedStock = new Map();
+  const subtotal = round2(normalizedItems.reduce((sum, it) => sum + it.price * it.qty, 0));
+  const discount = round2(disc);
 
-    // Validate sale items
-    for (const item of items) {
-        const name = String(item.name || '').trim();
+  if (discount > subtotal + EPS) {
+    return res.status(400).json({ error: 'ডিসকাউন্ট মোট মূল্যের বেশি হতে পারবে না।' });
+  }
 
-        const qty = Number(item.qty);
-        const price = Number(item.price);
-        const buy = Number(item.buy || 0);
+  const total = round2(Math.max(0, subtotal - discount));
+  const finalPaid = paid === undefined ? total : Math.min(round2(paid), total);
 
-        if (
-            !name ||
-            !Number.isFinite(qty) ||
-            qty <= 0 ||
-            !Number.isFinite(price) ||
-            price < 0 ||
-            !Number.isFinite(buy) ||
-            buy < 0
-        ) {
-            return res.status(400).json({
-                error: 'পণ্যের নাম, দাম ও পরিমাণ সঠিকভাবে দিন।'
-            });
-        }
+  const cleanCust = {
+    name: String((cust && cust.name) || '').trim().slice(0, 100),
+    phone: String((cust && cust.phone) || '').trim().slice(0, 30),
+    addr: String((cust && cust.addr) || '').trim().slice(0, 200),
+  };
 
-        let product = null;
+  if (!cleanCust.name && !cleanCust.phone && total - finalPaid > EPS) {
+    return res.status(400).json({ error: 'অজানা ক্রেতার নামে বাকি রাখা যাবে না। ক্রেতার নাম বা মোবাইল দিন।' });
+  }
 
-        if (
-            item.pid !== null &&
-            item.pid !== undefined &&
-            item.pid !== ''
-        ) {
-            product = db.products.find(
-                p => String(p.id) === String(item.pid)
-            );
+  const result = db.transaction(() => {
+    const warnings = [];
 
-            if (!product) {
-                return res.status(400).json({
-                    error: `পণ্যটি স্টকে পাওয়া যায়নি: ${name}`
-                });
-            }
-
-            requestedStock.set(
-                String(product.id),
-                (requestedStock.get(String(product.id)) || 0) + qty
-            );
-        }
-
-        normalizedItems.push({
-            pid: product ? product.id : null,
-            name,
-            price,
-            buy: product
-                ? Number(product.buy) || 0
-                : buy,
-            qty
-        });
+    const updStock = db.prepare('UPDATE products SET stock = ? WHERE id = ?');
+    for (const [pid, qty] of requestedQty) {
+      const prod = db.prepare('SELECT id, name, stock FROM products WHERE id = ?').get(pid);
+      if (qty > prod.stock) {
+        warnings.push(`${prod.name}-এর স্টক (${prod.stock}) কম ছিল, স্টক ০ করা হয়েছে।`);
+        updStock.run(0, pid);
+      } else {
+        updStock.run(round2(prod.stock - qty), pid);
+      }
     }
-
-    // Check available stock
-    for (const [id, qty] of requestedStock) {
-        const product = db.products.find(
-            p => String(p.id) === id
-        );
-
-        if (qty > Number(product.stock)) {
-            return res.status(400).json({
-                error: `${product.name}-এর পর্যাপ্ত স্টক নেই। বর্তমান স্টক: ${product.stock}`
-            });
-        }
-    }
-
-    // Calculate subtotal
-    const subtotal = normalizedItems.reduce(
-        (sum, item) =>
-            sum + item.price * item.qty,
-        0
-    );
-
-    const discount = Number(disc);
-
-    if (discount > subtotal) {
-        return res.status(400).json({
-            error: 'ডিসকাউন্ট মোট মূল্যের বেশি হতে পারবে না।'
-        });
-    }
-
-    const saleTotal = Math.round(
-        (subtotal - discount + Number.EPSILON) * 100
-    ) / 100;
-
-    const salePaid = Number(paid);
-
-    if (salePaid > saleTotal) {
-        return res.status(400).json({
-            error: 'জমার পরিমাণ সর্বমোট বিলের বেশি হতে পারবে না।'
-        });
-    }
-
-    // Customer information
-    const cleanCust = {
-        name: String((cust && cust.name) || '').trim(),
-        phone: String((cust && cust.phone) || '').trim(),
-        addr: String((cust && cust.addr) || '').trim()
-    };
 
     let customerId = null;
-
     if (cleanCust.name || cleanCust.phone) {
+      let existing = null;
+      if (cleanCust.phone) {
+        existing = db.prepare('SELECT * FROM customers WHERE phone = ?').get(cleanCust.phone);
+      }
+      if (!existing && cleanCust.name) {
+        existing = db.prepare('SELECT * FROM customers WHERE LOWER(name) = LOWER(?)').get(cleanCust.name);
+      }
 
-        let existing = db.customers.find(c =>
-            (cleanCust.phone && c.phone === cleanCust.phone) ||
-            (!cleanCust.phone &&
-                cleanCust.name &&
-                c.name === cleanCust.name)
-        );
-
-        if (existing) {
-            existing.name = cleanCust.name || existing.name;
-            existing.phone = cleanCust.phone || existing.phone;
-            existing.addr = cleanCust.addr || existing.addr;
-
-        } else {
-            existing = {
-                id: `c${Date.now()}${Math.random().toString(36).slice(2, 7)}`,
-                ...cleanCust
-            };
-
-            db.customers.push(existing);
-        }
-
+      if (existing) {
         customerId = existing.id;
-    }
-
-    // Reduce product stock
-    for (const [id, qty] of requestedStock) {
-        const product = db.products.find(
-            p => String(p.id) === id
+        db.prepare('UPDATE customers SET name = ?, phone = ?, addr = ? WHERE id = ?').run(
+          cleanCust.name || existing.name,
+          cleanCust.phone || existing.phone,
+          cleanCust.addr || existing.addr,
+          customerId
         );
-
-        product.stock = Number(product.stock) - qty;
+      } else {
+        const cInfo = db
+          .prepare('INSERT INTO customers (name, phone, addr) VALUES (?, ?, ?)')
+          .run(cleanCust.name, cleanCust.phone, cleanCust.addr);
+        customerId = Number(cInfo.lastInsertRowid);
+      }
     }
 
-    // Create sale record
-    const saleRecord = {
-        id: `s${Date.now()}${Math.random().toString(36).slice(2, 7)}`,
-        date: new Date().toISOString(),
-        cid: customerId,
-        cust: cleanCust,
-        items: normalizedItems,
-        disc: discount,
-        total: saleTotal,
-        paid: salePaid
-    };
+    const saleInfo = db
+      .prepare(
+        'INSERT INTO sales (date, cid, cust_name, cust_phone, cust_addr, disc, total, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .run(
+        new Date().toISOString(),
+        customerId,
+        cleanCust.name,
+        cleanCust.phone,
+        cleanCust.addr,
+        discount,
+        total,
+        finalPaid
+      );
 
-    db.sales.unshift(saleRecord);
+    const saleId = Number(saleInfo.lastInsertRowid);
+    const insItem = db.prepare(
+      'INSERT INTO sale_items (sale_id, pid, name, price, buy, qty) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    for (const it of normalizedItems) {
+      insItem.run(saleId, it.pid, it.name, it.price, it.buy, it.qty);
+    }
 
-    writeDb(db);
+    const saved = getSaleById(saleId);
+    return { ...saved, warnings };
+  })();
 
-    res.status(201).json(saleRecord);
+  res.status(201).json(result);
 });
 
 module.exports = router;

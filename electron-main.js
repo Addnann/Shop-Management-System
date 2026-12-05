@@ -1,51 +1,61 @@
+'use strict';
+const { app, BrowserWindow, dialog } = require('electron');
 
-const { app, BrowserWindow } = require('electron');
-const path = require('path');
-
-// Store writable database outside app.asar
-process.env.SHOP_DATA_DIR = path.join(
-    app.getPath('userData'),
-    'data'
-);
-
-const { server } = require('./server');
-
-function createWindow() {
-    const win = new BrowserWindow({
-        width: 1280,
-        height: 800,
-
-        minWidth: 900,
-        minHeight: 600,
-
-        title: 'Shop Management System',
-
-        autoHideMenuBar: true,
-
-        webPreferences: {
-            nodeIntegration: false,
-            contextIsolation: true
-        }
-    });
-
-    win.loadURL('http://127.0.0.1:3000');
+// একই সময়ে দুইটা কপি চালু হলে একই ডেটাবেস নিয়ে গোলমাল হয়, তাই একটাই চলবে
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
 }
 
-// Start application after server is ready
-app.whenReady().then(() => {
-    if (server.listening) {
-        createWindow();
-    } else {
-        server.once('listening', createWindow);
-    }
+let mainWindow = null;
+
+async function startBackend() {
+  const { start } = require('./server');
+  try {
+    return await start(3000);
+  } catch (err) {
+    if (err.code === 'EADDRINUSE') return start(0); // 3000 ব্যস্ত থাকলে ফাঁকা পোর্ট নেবে
+    throw err;
+  }
+}
+
+async function createWindow() {
+  let port;
+  try {
+    ({ port } = await startBackend());
+  } catch (err) {
+    dialog.showErrorBox('Shop Management System', 'সার্ভার চালু করা যায়নি:\n' + err.message);
+    app.quit();
+    return;
+  }
+
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    title: 'Shop Management System',
+    autoHideMenuBar: true,
+    webPreferences: { nodeIntegration: false, contextIsolation: true },
+  });
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.loadURL(`http://127.0.0.1:${port}`);
+}
+
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
 });
+
+app.whenReady().then(createWindow);
 
 app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
-        app.quit();
-    }
+  if (process.platform !== 'darwin') app.quit();
 });
 
-app.on('before-quit', () => {
-    server.close();
+app.on('will-quit', () => {
+  try {
+    require('./database').close(); // WAL ফাইল ঠিকমতো বন্ধ হয়
+  } catch (_) {
+    /* ignore */
+  }
 });

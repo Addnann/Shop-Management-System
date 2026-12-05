@@ -1,7 +1,86 @@
-
 {
   "name": "",
   "products": [],
-  "sales": [],
-  "customers": []
+  "sales": [
+    {
+      "id": "s1796491031296g9v35",
+      "date": "2026-12-05T17:17:11.296Z",
+      "cid": "c1796491031296c4ntb",
+      "cust": {
+        "name": "দেনাদার",
+        "phone": "018",
+        "addr": ""
+      },
+      "items": [
+        {
+          "pid": null,
+          "name": "a",
+          "price": 50,
+          "buy": 0,
+          "qty": 1
+        }
+      ],
+      "disc": 0,
+      "total": 50,
+      "paid": 0
+    },
+    {
+      "id": "s1796491031254o1lwi",
+      "date": "2026-12-05T17:17:11.254Z",
+      "cid": null,
+      "cust": {
+        "name": "",
+        "phone": "",
+        "addr": ""
+      },
+      "items": [
+        {
+          "pid": null,
+          "name": "x",
+          "price": 10,
+          "buy": 0,
+          "qty": 1
+        }
+      ],
+      "disc": 0,
+      "total": 10,
+      "paid": 0
+    },
+    {
+      "id": "s17964896412821m8tr",
+      "date": "2026-12-05T16:54:01.282Z",
+      "cid": "c1796489641282t7xvo",
+      "cust": {
+        "name": "Adnan",
+        "phone": "01611459687",
+        "addr": "Dohar,Dhaka"
+      },
+      "items": [
+        {
+          "pid": null,
+          "name": "Mouse",
+          "price": 550,
+          "buy": 0,
+          "qty": 5
+        }
+      ],
+      "disc": 0,
+      "total": 2750,
+      "paid": 2750
+    }
+  ],
+  "customers": [
+    {
+      "id": "c1796489641282t7xvo",
+      "name": "Adnan",
+      "phone": "01611459687",
+      "addr": "Dohar,Dhaka"
+    },
+    {
+      "id": "c1796491031296c4ntb",
+      "name": "দেনাদার",
+      "phone": "018",
+      "addr": ""
+    }
+  ]
 }

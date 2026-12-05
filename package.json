@@ -1,15 +1,17 @@
-
 {
   "name": "shop-management-system",
-  "version": "1.0.1",
-  "description": "Shop Management System",
+  "version": "1.0.0",
+  "description": "দোকান হিসাব - Shop Management System (Electron + Express + SQLite)",
   "main": "electron-main.js",
   "scripts": {
     "start": "electron .",
-    "start-server": "node server.js",
+    "server": "node server.js",
+    "migrate": "node migrate.js",
+    "test": "node test/smoke.js",
     "build-exe": "electron-builder --win portable"
   },
   "dependencies": {
+    "better-sqlite3": "^13.2.0",
     "express": "^5.3.0"
   },
   "devDependencies": {
@@ -19,17 +21,18 @@
   "build": {
     "appId": "com.shop.management",
     "productName": "Shop Management System",
+    "asarUnpack": [
+      "**/node_modules/better-sqlite3/**"
+    ],
     "win": {
       "target": "portable"
     },
     "files": [
       "**/*",
+      "!test/**",
       "!**/*.db",
       "!**/*.db-wal",
-      "!**/*.db-shm",
-      "!**/.git/**",
-      "!**/node_modules/.cache/**"
-    ],
-    "asar": true
+      "!**/*.db-shm"
+    ]
   }
 }

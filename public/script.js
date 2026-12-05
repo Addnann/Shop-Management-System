@@ -5,8 +5,8 @@
 'use strict';
 
 /* ==========================================================================
-   1. DOM & FORMATTING UTILITIES
-   ========================================================================== */
+ 1. DOM & FORMATTING UTILITIES
+ ========================================================================== */
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => document.querySelectorAll(selector);
 
@@ -14,11 +14,12 @@ const Utils = {
   currency: (amount) => '৳ ' + Number(amount || 0).toLocaleString('bn-BD'),
   number: (num) => Number(num || 0).toLocaleString('bn-BD'),
   escapeHtml: (str) =>
-    String(str ?? '').replace(/[&<>"]/g, (char) => ({
+    String(str ?? '').replace(/[&<>"']/g, (char) => ({
       '&': '&amp;',
       '<': '&lt;',
       '>': '&gt;',
       '"': '&quot;',
+      "'": '&#39;',
     }[char])),
   formatDate: (isoString) =>
     new Date(isoString).toLocaleString('bn-BD', {
@@ -35,17 +36,22 @@ const Utils = {
 };
 
 /* ==========================================================================
-   2. API CLIENT & APPLICATION STATE
-   ========================================================================== */
+ 2. API CLIENT & APPLICATION STATE
+ ========================================================================== */
 const API = {
   async request(url, options = {}) {
     const res = await fetch(url, {
       headers: { 'Content-Type': 'application/json' },
       ...options,
     });
-    const data = await res.json();
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_) {
+      /* সার্ভার JSON দেয়নি */
+    }
     if (!res.ok) {
-      throw new Error(data.error || 'সার্ভার অনুরোধ ব্যর্থ হয়েছে');
+      throw new Error((data && data.error) || 'সার্ভার অনুরোধ ব্যর্থ হয়েছে');
     }
     return data;
   },
@@ -100,8 +106,8 @@ const Store = {
 };
 
 /* ==========================================================================
-   3. NAVIGATION & SHOP HEADER MODULE
-   ========================================================================== */
+ 3. NAVIGATION & SHOP HEADER MODULE
+ ========================================================================== */
 const HeaderNav = {
   _saveTimer: null,
 
@@ -133,8 +139,8 @@ const HeaderNav = {
 };
 
 /* ==========================================================================
-   4. BILLING & POS CART MODULE
-   ========================================================================== */
+ 4. BILLING & POS CART MODULE
+ ========================================================================== */
 const BillingModule = {
   init() {
     $('#cName').addEventListener('input', () => this.handleCustomerLookup('name'));
@@ -377,8 +383,8 @@ const BillingModule = {
 };
 
 /* ==========================================================================
-   5. RECEIPT & PRINTING MODULE
-   ========================================================================== */
+ 5. RECEIPT & PRINTING MODULE
+ ========================================================================== */
 const ReceiptModule = {
   init() {
     $('#bPrint').addEventListener('click', () => this.print());
@@ -454,8 +460,8 @@ const ReceiptModule = {
 };
 
 /* ==========================================================================
-   6. CUSTOMERS MODULE
-   ========================================================================== */
+ 6. CUSTOMERS MODULE
+ ========================================================================== */
 const CustomerModule = {
   selectForBilling(index) {
     HeaderNav.switchTab('bill');
@@ -534,8 +540,8 @@ const CustomerModule = {
 };
 
 /* ==========================================================================
-   7. INVENTORY & STOCK MODULE
-   ========================================================================== */
+ 7. INVENTORY & STOCK MODULE
+ ========================================================================== */
 const InventoryModule = {
   init() {
     $('#pAdd').addEventListener('click', () => this.addProduct());
@@ -605,32 +611,32 @@ const InventoryModule = {
     tbody.innerHTML = Store.db.products
       .map(
         (prod, idx) => `
-        <tr>
-          <td><strong>${Utils.escapeHtml(prod.name)}</strong></td>
-          <td class="num">
-            <input type="number" min="0" step="any" value="${prod.buy}"
-              onchange="InventoryModule.updateProduct(${idx}, 'buy', this.value)">
-          </td>
-          <td class="num">
-            <input type="number" min="0" step="any" value="${prod.sell}"
-              onchange="InventoryModule.updateProduct(${idx}, 'sell', this.value)">
-          </td>
-          <td class="num">
-            <input type="number" min="0" value="${prod.stock}" class="${prod.stock <= 5 ? 'input-low' : ''}"
-              onchange="InventoryModule.updateProduct(${idx}, 'stock', this.value)">
-          </td>
-          <td class="right">
-            <button type="button" class="btn-danger-icon" onclick="InventoryModule.deleteProduct(${idx})" title="মুছুন">✕</button>
-          </td>
-        </tr>`
+          <tr>
+            <td><strong>${Utils.escapeHtml(prod.name)}</strong></td>
+            <td class="num">
+              <input type="number" min="0" step="any" value="${prod.buy}"
+                onchange="InventoryModule.updateProduct(${idx}, 'buy', this.value)">
+            </td>
+            <td class="num">
+              <input type="number" min="0" step="any" value="${prod.sell}"
+                onchange="InventoryModule.updateProduct(${idx}, 'sell', this.value)">
+            </td>
+            <td class="num">
+              <input type="number" min="0" value="${prod.stock}" class="${prod.stock <= 5 ? 'input-low' : ''}"
+                onchange="InventoryModule.updateProduct(${idx}, 'stock', this.value)">
+            </td>
+            <td class="right">
+              <button type="button" class="btn-danger-icon" onclick="InventoryModule.deleteProduct(${idx})" title="মুছুন">✕</button>
+            </td>
+          </tr>`
       )
       .join('');
   },
 };
 
 /* ==========================================================================
-   8. SALES REPORT MODULE
-   ========================================================================== */
+ 8. SALES REPORT MODULE
+ ========================================================================== */
 const ReportModule = {
   reprintSale(index) {
     HeaderNav.switchTab('bill');
@@ -662,10 +668,10 @@ const ReportModule = {
     $('#stats').innerHTML = kpis
       .map(
         (k) => `
-        <div class="kpi-card ${k.cls}">
-          <span class="kpi-label">${k.label}</span>
-          <div class="kpi-value">${k.value}</div>
-        </div>`
+          <div class="kpi-card ${k.cls}">
+            <span class="kpi-label">${k.label}</span>
+            <div class="kpi-value">${k.value}</div>
+          </div>`
       )
       .join('');
 
@@ -695,8 +701,8 @@ const ReportModule = {
 };
 
 /* ==========================================================================
-   9. APPLICATION BOOTSTRAP
-   ========================================================================== */
+ 9. APPLICATION BOOTSTRAP
+ ========================================================================== */
 const App = {
   async init() {
     await Store.sync();
