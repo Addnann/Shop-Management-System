@@ -1,4 +1,5 @@
 'use strict';
+
 const express = require('express');
 const path = require('path');
 
@@ -31,16 +32,28 @@ function createApp() {
 /** শুধু 127.0.0.1-এ চালু হয় — নেটওয়ার্কের অন্য কেউ দোকানের ডেটা দেখতে পারবে না। */
 function start(port = 3000) {
   return new Promise((resolve, reject) => {
-    const server = createApp().listen(port, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
+    const app = createApp();
+    let settled = false;
+
+    const server = app.listen(port, '127.0.0.1', () => {
+      if (settled) return;
+      settled = true;
+      const addr = server.address();
+      const resolvedPort = addr && typeof addr === 'object' ? addr.port : port;
+      resolve({ server, port: resolvedPort });
     });
-    server.on('error', reject);
+
+    server.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
   });
 }
 
 if (require.main === module) {
   start(Number(process.env.PORT) || 3000)
-    .then(({ port }) => console.log(`Server running on http://localhost:${port}  (DB: ${db.dbPath})`))
+    .then(({ port }) => console.log(`Server running on http://localhost:${port} (DB: ${db.dbPath})`))
     .catch((err) => {
       console.error('Server চালু করা যায়নি:', err.message);
       process.exit(1);

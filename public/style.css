@@ -164,11 +164,11 @@ h2 {
 }
 
 .brand-red {
-  color: #dc1414;
+  color: #c81919;
 }
 
 .brand-blue {
-  color: #264878;
+  color: #1f3f6b;
 }
 
 .main-nav {
@@ -571,7 +571,7 @@ input:focus, select:focus {
 }
 
 /* ==========================================================================
- 8. RECEIPT PREVIEW & INVOICE TEMPLATE
+ 8. RECEIPT PREVIEW & PROFESSIONAL INVOICE TEMPLATE
  ========================================================================== */
 .receipt-section {
   margin-top: 20px;
@@ -589,8 +589,8 @@ input:focus, select:focus {
 }
 
 .receipt-stage {
-  background: #e5e7eb;
-  padding: 24px 16px;
+  background: #e2e8f0;
+  padding: 28px 18px;
   border-radius: var(--radius-md);
   display: flex;
   justify-content: center;
@@ -599,49 +599,53 @@ input:focus, select:focus {
 
 .invoice-sheet {
   background: #ffffff;
-  color: #111111;
+  color: #111827;
   font-family: Georgia, "Times New Roman", serif;
   width: 100%;
   max-width: 760px;
-  padding: 28px 34px 24px;
-  border-radius: 2px;
-  box-shadow: var(--shadow-lg);
-  line-height: 1.38;
+  padding: 32px 38px 28px;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+  line-height: 1.42;
 }
 
 .inv-header {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid #e2e8f0;
 }
 
 .inv-brand {
   font-size: 40px;
   font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
 }
 
 .inv-date {
   font-size: 14px;
-  font-weight: 600;
-  color: #111111;
+  font-weight: 700;
+  color: #1e293b;
   white-space: nowrap;
+  padding-bottom: 4px;
 }
 
 .inv-meta {
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 13px;
-  line-height: 1.35;
-  color: #111111;
+  line-height: 1.42;
+  color: #1f2937;
 }
 
 .inv-bill-to-title {
   margin-top: 16px;
   font-size: 15px;
   font-weight: 700;
-  color: #111111;
+  color: #0f172a;
 }
 
 .inv-customer-grid {
@@ -651,40 +655,50 @@ input:focus, select:focus {
   margin-top: 4px;
   margin-bottom: 14px;
   font-size: 13.5px;
-  color: #111111;
+  color: #111827;
 }
 
 .inv-cust-left {
   flex: 1;
 }
 
+.inv-cust-left > div {
+  padding: 1px 0;
+}
+
 .inv-cust-right {
   min-width: 230px;
   text-align: left;
+  padding: 1px 0;
 }
 
 .inv-table {
   width: 100%;
   border-collapse: collapse;
-  border: 1px solid #111111;
+  border: 1.2px solid #1e293b;
   font-size: 13px;
-  color: #111111;
+  color: #111827;
 }
 
 .inv-table th {
-  background: #0092f3;
+  background: #008ef0;
   color: #ffffff;
   font-weight: 700;
   font-size: 13.5px;
-  border: 1px solid #111111;
-  padding: 6px 8px;
+  letter-spacing: 0.01em;
+  border: 1px solid #1e293b;
+  padding: 7px 8px;
   text-align: center;
 }
 
 .inv-table td {
-  border: 1px solid #111111;
-  padding: 5px 8px;
+  border: 1px solid #1e293b;
+  padding: 6px 8px;
   vertical-align: middle;
+}
+
+.inv-table tbody tr.item-row:nth-child(even) td:not(.inv-blank-cell) {
+  background: #f8fafc;
 }
 
 .inv-table .col-sl {
@@ -715,14 +729,25 @@ input:focus, select:focus {
   background: #ffffff;
 }
 
+.inv-summary-row td {
+  background: #ffffff !important;
+}
+
+.inv-summary-row:last-child td.inv-summary-label,
+.inv-summary-row:last-child td.inv-summary-val {
+  background: #f8fafc !important;
+}
+
 .inv-summary-label {
   font-weight: 700;
+  color: #0f172a;
   text-align: left;
   padding-left: 10px !important;
 }
 
 .inv-summary-val {
   font-weight: 700;
+  color: #0f172a;
   text-align: center;
 }
 
@@ -739,20 +764,22 @@ input:focus, select:focus {
 }
 
 .inv-sign-line {
-  border-top: 1px solid #111111;
-  margin-bottom: 4px;
+  border-top: 1.2px solid #1e293b;
+  margin-bottom: 5px;
 }
 
 .inv-sign-text {
   font-size: 16px;
-  color: #111111;
+  color: #111827;
 }
 
 .inv-thank-you {
   margin-top: 22px;
   text-align: center;
   font-size: 14px;
-  color: #dc1414;
+  font-weight: 600;
+  color: #c81919;
+  letter-spacing: 0.02em;
 }
 
 /* Toast Notification */
@@ -794,10 +821,10 @@ input:focus, select:focus {
     print-color-adjust: exact;
   }
   .inv-table th {
-    background: #0092f3 !important;
+    background: #008ef0 !important;
     color: #ffffff !important;
   }
   .inv-thank-you {
-    color: #dc1414 !important;
+    color: #c81919 !important;
   }
 }
