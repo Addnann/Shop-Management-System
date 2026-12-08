@@ -89,6 +89,10 @@ const API = {
 
   createSale: (payload) =>
     API.request('/api/sales', { method: 'POST', body: JSON.stringify(payload) }),
+  updateSale: (id, payload) =>
+    API.request(`/api/sales/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteSale: (id) =>
+    API.request(`/api/sales/${id}`, { method: 'DELETE' }),
 
   collectDue: (id, amount) =>
     API.request(`/api/customers/${id}/collect-due`, {
@@ -107,6 +111,7 @@ const Store = {
     customers: [],
   },
   cart: [],
+  editingSaleId: null,
 
   async sync() {
     try {
@@ -175,8 +180,53 @@ const BillingModule = {
     });
 
     $('#bClear').addEventListener('click', () => this.resetForm());
+    $('#bCancelEdit').addEventListener('click', () => this.resetForm());
     $('#bSave').addEventListener('click', () => this.completeSale(false));
     $('#bSavePrint').addEventListener('click', () => this.completeSale(true));
+  },
+
+  loadSaleForEdit(sale) {
+    if (!sale) return;
+
+    Store.editingSaleId = sale.id;
+    Store.cart = (sale.items || []).map((item) => ({
+      pid: item.pid ?? null,
+      name: item.name,
+      price: Number(item.price || 0),
+      buy: Number(item.buy || 0),
+      qty: Number(item.qty || 1),
+    }));
+
+    const cust = sale.cust || {};
+    $('#cName').value = cust.name || '';
+    $('#cPhone').value = cust.phone || '';
+    $('#cAddr').value = cust.addr || '';
+
+    const knownCustomer =
+      (sale.cid && Store.db.customers.find((c) => c.id === sale.cid)) ||
+      Store.db.customers.find(
+        (c) => (cust.phone && c.phone === cust.phone) || (cust.name && c.name === cust.name)
+      );
+
+    if (knownCustomer) {
+      const due = Store.getCustomerDue(knownCustomer.id);
+      $('#cStatusBadge').textContent = 'পুরাতন ক্রেতা';
+      $('#cStatusBadge').className = 'badge badge-accent';
+      $('#cInfo').textContent =
+        due > 0
+          ? `সংরক্ষিত ক্রেতা। বর্তমান বকেয়া রয়েছে: ${Utils.currency(due)}`
+          : 'সংরক্ষিত ক্রেতা। বর্তমান কোনো বকেয়া নেই।';
+    } else {
+      $('#cStatusBadge').textContent = 'নতুন ক্রেতা';
+      $('#cStatusBadge').className = 'badge badge-neutral';
+      $('#cInfo').textContent = 'আগের ক্রেতার নাম বা মোবাইল লিখলে বাকি তথ্য স্বয়ংক্রিয়ভাবে চলে আসবে।';
+    }
+
+    $('#bDisc').value = Number(sale.disc || 0);
+    $('#bPaid').value = Number(sale.paid || 0);
+
+    this.render();
+    Utils.showToast(`বিল #${sale.id} এডিটের জন্য লোড হয়েছে।`);
   },
 
   handleCustomerLookup(field) {
@@ -262,8 +312,20 @@ const BillingModule = {
   },
 
   updateCartItem(index, field, rawValue) {
-    const val = Math.max(0, Number(rawValue) || 0);
-    Store.cart[index][field] = field === 'qty' && val === 0 ? 1 : val;
+    if (!Store.cart[index]) return;
+    if (rawValue === '') {
+      Store.cart[index][field] = field === 'qty' ? 1 : 0;
+      this.render();
+      return;
+    }
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) return;
+
+    if (field === 'qty') {
+      Store.cart[index].qty = parsed > 0 ? parsed : 1;
+    } else {
+      Store.cart[index].price = Math.max(0, parsed);
+    }
     this.render();
   },
 
@@ -283,6 +345,7 @@ const BillingModule = {
   },
 
   resetForm() {
+    Store.editingSaleId = null;
     Store.cart = [];
     $('#bDisc').value = 0;
     $('#bPaid').value = '';
@@ -293,6 +356,23 @@ const BillingModule = {
     $('#cStatusBadge').className = 'badge badge-neutral';
     $('#cInfo').textContent = 'আগের ক্রেতার নাম বা মোবাইল লিখলে বাকি তথ্য স্বয়ংক্রিয়ভাবে চলে আসবে।';
     this.render();
+  },
+
+  syncEditUi() {
+    const isEditing = Store.editingSaleId !== null && Store.editingSaleId !== undefined;
+    const banner = $('#editBillBanner');
+    if (banner) {
+      banner.hidden = !isEditing;
+      if (isEditing) {
+        $('#editBillTitle').textContent = `বিল #${Store.editingSaleId} এডিট মোডে আছে`;
+      }
+    }
+
+    $('#cartHeading').textContent = isEditing ? `মেমো / বিল #${Store.editingSaleId} (এডিট)` : 'বর্তমান মেমো / বিল';
+    $('#bSave').textContent = isEditing ? 'আপডেট করুন' : 'সংরক্ষণ';
+    $('#bSavePrint').innerHTML = isEditing
+      ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>আপডেট ও প্রিন্ট`
+      : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>সংরক্ষণ ও প্রিন্ট`;
   },
 
   async completeSale(shouldPrint) {
@@ -314,13 +394,23 @@ const BillingModule = {
       paid: Math.min(totals.paid, totals.total),
     };
 
+    const editingId = Store.editingSaleId;
+
     try {
-      const saleRecord = await API.createSale(payload);
+      const saleRecord =
+        editingId !== null && editingId !== undefined
+          ? await API.updateSale(editingId, payload)
+          : await API.createSale(payload);
+
       await Store.sync();
       ReceiptModule.show(saleRecord);
       this.resetForm();
       App.renderAll();
-      Utils.showToast('বিল সার্ভারে সংরক্ষিত হয়েছে!');
+      Utils.showToast(
+        editingId !== null && editingId !== undefined
+          ? `বিল #${saleRecord.id} সফলভাবে আপডেট হয়েছে!`
+          : 'বিল সার্ভারে সংরক্ষিত হয়েছে!'
+      );
 
       if (shouldPrint) {
         setTimeout(() => ReceiptModule.print(), 300);
@@ -331,6 +421,8 @@ const BillingModule = {
   },
 
   render() {
+    this.syncEditUi();
+
     $('#nameList').innerHTML = Store.db.customers
       .map((c) => `<option value="${Utils.escapeHtml(c.name)}" label="${Utils.escapeHtml(c.phone || '')}">`)
       .join('');
@@ -693,6 +785,35 @@ const ReportModule = {
     ReceiptModule.show(Store.db.sales[index]);
   },
 
+  editSale(index) {
+    const sale = Store.db.sales[index];
+    if (!sale) return;
+    HeaderNav.switchTab('bill');
+    BillingModule.loadSaleForEdit(sale);
+  },
+
+  async deleteSale(index) {
+    const sale = Store.db.sales[index];
+    if (!sale) return;
+
+    const custName = (sale.cust && (sale.cust.name || sale.cust.phone)) || 'সাধারণ ক্রেতা';
+    if (!confirm(`বিল #${sale.id} (${custName}, ${Utils.currency(sale.total)}) মুছে ফেলবেন? মোট হিসাব ও স্টক স্বয়ংক্রিয়ভাবে ঠিক হয়ে যাবে।`)) {
+      return;
+    }
+
+    try {
+      await API.deleteSale(sale.id);
+      if (Store.editingSaleId === sale.id) {
+        BillingModule.resetForm();
+      }
+      await Store.sync();
+      App.renderAll();
+      Utils.showToast(`বিল #${sale.id} মুছে ফেলা হয়েছে এবং হিসাব আপডেট হয়েছে।`);
+    } catch (err) {
+      Utils.showToast(err.message);
+    }
+  },
+
   render() {
     const todayStr = new Date().toDateString();
     const todaySales = Store.db.sales.filter(
@@ -741,8 +862,10 @@ const ReportModule = {
             <td><strong>${Utils.escapeHtml(custLabel)}</strong></td>
             <td class="num"><strong>${Utils.currency(sale.total)}</strong></td>
             <td class="num ${due > 0 ? 'text-due' : ''}">${Utils.currency(due)}</td>
-            <td class="right">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="ReportModule.reprintSale(${idx})">রসিদ দেখুন</button>
+            <td class="right" style="white-space:nowrap">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="ReportModule.reprintSale(${idx})">রসিদ</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="ReportModule.editSale(${idx})">এডিট</button>
+              <button type="button" class="btn-danger-icon" onclick="ReportModule.deleteSale(${idx})" title="বিল মুছুন">✕</button>
             </td>
           </tr>`;
       })

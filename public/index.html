@@ -46,6 +46,16 @@
     <main class="app-main">
       <!-- ==================== 1. BILLING SECTION ==================== -->
       <section id="bill" class="tab-section active">
+        <div id="editBillBanner" class="card" hidden style="border-color: var(--warn); background: var(--warn-soft); margin-bottom: 18px; padding: 14px 18px;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+            <div>
+              <strong style="color: var(--text-primary);" id="editBillTitle">সংরক্ষিত বিল এডিট করা হচ্ছে</strong>
+              <p class="helper-text" style="margin: 2px 0 0;">তথ্য বা পণ্য পরিবর্তন করে নিচে <strong>আপডেট করুন</strong> চাপুন, অথবা বাতিল করতে <strong>এডিট বাতিল</strong> চাপুন।</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="bCancelEdit">এডিট বাতিল</button>
+          </div>
+        </div>
+
         <div class="pos-layout">
           <!-- Left Column: Customer & Product Entry -->
           <div class="pos-left">
@@ -103,7 +113,7 @@
           <div class="pos-right">
             <div class="card cart-card">
               <div class="card-header">
-                <h2>বর্তমান মেমো / বিল</h2>
+                <h2 id="cartHeading">বর্তমান মেমো / বিল</h2>
                 <span class="badge badge-accent" id="cartCount">০ টি পণ্য</span>
               </div>
 
@@ -262,7 +272,7 @@
                   <th>ক্রেতার নাম</th>
                   <th class="num">মোট বিল</th>
                   <th class="num">বাকি</th>
-                  <th class="right">রসিদ</th>
+                  <th class="right">রসিদ ও অ্যাকশন</th>
                 </tr>
               </thead>
               <tbody id="salesBody"></tbody>
