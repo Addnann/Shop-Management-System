@@ -12,19 +12,19 @@ router.get('/', (req, res) => {
   res.json(db.prepare('SELECT id, name, phone, addr FROM customers ORDER BY id').all());
 });
 
-// বাকি আদায়: সবচেয়ে পুরনো বিল আগে শোধ হবে
+// Collect due: the oldest bills are paid off first
 router.post('/:id/collect-due', (req, res) => {
   const cid = Number(req.params.id);
   let amount = round2(req.body && req.body.amount);
-  if (!(amount > 0)) return res.status(400).json({ error: 'সঠিক টাকার পরিমাণ দিন।' });
+  if (!(amount > 0)) return res.status(400).json({ error: 'Enter a valid amount.' });
 
   if (!db.prepare('SELECT 1 FROM customers WHERE id = ?').get(cid)) {
-    return res.status(404).json({ error: 'ক্রেতা খুঁজে পাওয়া যায়নি।' });
+    return res.status(404).json({ error: 'Customer not found.' });
   }
 
   const result = db.transaction(() => {
     const totalDue = round2(dueOf(cid));
-    if (totalDue <= EPS) return { error: 'এই ক্রেতার কোনো বকেয়া নেই।' };
+    if (totalDue <= EPS) return { error: 'This customer has no due amount.' };
 
     amount = Math.min(amount, totalDue);
     const collected = amount;
@@ -46,14 +46,14 @@ router.post('/:id/collect-due', (req, res) => {
   res.json({ success: true, collected: result.collected });
 });
 
-// বকেয়া থাকলে ক্রেতা মোছা যাবে না (নাহলে বাকির হিসাব হারিয়ে যায়)
+// A customer with an outstanding due cannot be deleted (otherwise the due record would be lost)
 router.delete('/:id', (req, res) => {
   const cid = Number(req.params.id);
   if (!db.prepare('SELECT 1 FROM customers WHERE id = ?').get(cid)) {
-    return res.status(404).json({ error: 'ক্রেতা খুঁজে পাওয়া যায়নি।' });
+    return res.status(404).json({ error: 'Customer not found.' });
   }
   if (dueOf(cid) > EPS) {
-    return res.status(400).json({ error: 'এই ক্রেতার বকেয়া আছে। আগে বাকি আদায় করুন, তারপর মুছুন।' });
+    return res.status(400).json({ error: 'This customer has an outstanding due. Collect the due first, then delete.' });
   }
   db.prepare('DELETE FROM customers WHERE id = ?').run(cid);
   res.json({ success: true });

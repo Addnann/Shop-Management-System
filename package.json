@@ -1,7 +1,7 @@
 {
   "name": "shop-management-system",
-  "version": "1.0.0",
-  "description": "দোকান হিসাব - Shop Management System (Electron + Express + SQLite)",
+  "version": "1.0.1",
+  "description": "Shop Management System (Electron + Express + SQLite)",
   "main": "electron-main.js",
   "scripts": {
     "start": "electron .",
@@ -30,6 +30,7 @@
     "files": [
       "**/*",
       "!test/**",
+      "!backups/**",
       "!**/*.db",
       "!**/*.db-wal",
       "!**/*.db-shm"

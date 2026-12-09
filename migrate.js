@@ -1,11 +1,11 @@
 'use strict';
 /**
- * পুরনো JSON ডেটা -> SQLite মাইগ্রেশন (পণ্য + ক্রেতা + বিক্রি + দোকানের নাম)
+ * Old JSON data -> SQLite migration (products + customers + sales + shop name)
  *
- * ব্যবহার:   node migrate.js [json-ফাইলের-পথ]        (ডিফল্ট: ./data.json)
- *            node migrate.js backup.json --force     (ডেটাবেসে আগে থেকে ডেটা থাকলেও ঢোকাবে)
+ * Usage: node migrate.js [path-to-json-file]   (default: ./data.json)
+ *        node migrate.js backup.json --force   (import even if the database already has data)
  *
- * একই ফাইল দুইবার চালালে ডুপ্লিকেট হওয়া ঠেকাতে ডেটাবেসে ডেটা থাকলে থেমে যায়।
+ * To avoid duplicates when the same file is run twice, it stops if the database already has data.
  */
 const fs = require('fs');
 const path = require('path');
@@ -17,13 +17,13 @@ const force = args.includes('--force');
 const file = path.resolve(args.find((a) => !a.startsWith('--')) || './data.json');
 
 if (!fs.existsSync(file)) {
-  console.log('কোনো পুরনো JSON ফাইল পাওয়া যায়নি:', file);
+  console.log('No old JSON file found:', file);
   process.exit(0);
 }
 
 const existing = db.prepare('SELECT (SELECT COUNT(*) FROM products) + (SELECT COUNT(*) FROM sales) AS n').get().n;
 if (existing > 0 && !force) {
-  console.log('ডেটাবেসে আগে থেকেই ডেটা আছে, তাই মাইগ্রেশন বাতিল (ডুপ্লিকেট ঠেকাতে). জোর করতে --force দিন।');
+  console.log('The database already contains data, so the migration was cancelled (to prevent duplicates). Use --force to override.');
   process.exit(0);
 }
 
@@ -31,7 +31,7 @@ const data = JSON.parse(fs.readFileSync(file, 'utf8'));
 const num = (v) => Math.max(0, Number(v) || 0);
 
 const run = db.transaction(() => {
-  const pidMap = new Map(); // পুরনো আইডি -> নতুন আইডি
+  const pidMap = new Map(); // old id -> new id
   const cidMap = new Map();
 
   if (typeof data.name === 'string' && data.name.trim()) setShopName(data.name.trim());
@@ -57,7 +57,7 @@ const run = db.transaction(() => {
     'INSERT INTO sales (date, cid, cust_name, cust_phone, cust_addr, disc, total, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
   );
   const insItem = db.prepare('INSERT INTO sale_items (sale_id, pid, name, price, buy, qty) VALUES (?, ?, ?, ?, ?, ?)');
-  // পুরনো (নতুন -> পুরনো ক্রমে থাকা) বিলগুলো উল্টে ঢোকানো হয়, যাতে আইডি সময়ের ক্রম মানে
+  // Old bills are stored newest -> oldest, so insert them reversed to keep IDs in time order
   for (const s of [...(data.sales || [])].reverse()) {
     const cust = s.cust || {};
     const info = insSale.run(
@@ -79,4 +79,4 @@ const run = db.transaction(() => {
 });
 
 const r = run();
-console.log(`মাইগ্রেশন সম্পন্ন: ${r.products}টি পণ্য, ${r.customers} জন ক্রেতা, ${r.sales}টি বিল।`);
+console.log(`Migration complete: ${r.products} products, ${r.customers} customers, ${r.sales} bills.`);

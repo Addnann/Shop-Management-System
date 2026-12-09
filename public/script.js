@@ -14,14 +14,14 @@ const SHOP_INFO = {
 };
 
 /* ==========================================================================
- 1. DOM & FORMATTING UTILITIES
- ========================================================================== */
+   1. DOM & FORMATTING UTILITIES
+   ========================================================================== */
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => document.querySelectorAll(selector);
 
 const Utils = {
-  currency: (amount) => '৳ ' + Number(amount || 0).toLocaleString('bn-BD'),
-  number: (num) => Number(num || 0).toLocaleString('bn-BD'),
+  currency: (amount) => 'Tk ' + Number(amount || 0).toLocaleString('en-US'),
+  number: (num) => Number(num || 0).toLocaleString('en-US'),
   amount: (num) => {
     const val = Number(num || 0);
     return Number.isInteger(val) ? String(val) : val.toFixed(2);
@@ -35,7 +35,7 @@ const Utils = {
       "'": '&#39;',
     }[char])),
   formatDate: (isoString) =>
-    new Date(isoString).toLocaleString('bn-BD', {
+    new Date(isoString).toLocaleString('en-GB', {
       dateStyle: 'medium',
       timeStyle: 'short',
     }),
@@ -55,9 +55,75 @@ const Utils = {
   },
 };
 
+/**
+ * Small modal that asks for an amount of money.
+ * window.prompt() does not work in Electron, so this is used instead of prompt().
+ * Resolves to a number (> 0) if confirmed, or null if cancelled / invalid.
+ */
+Utils.askAmount = function askAmount({ title, hint = '', defaultValue = '' }) {
+  return new Promise((resolve) => {
+    if (!document.getElementById('askStyle')) {
+      const style = document.createElement('style');
+      style.id = 'askStyle';
+      style.textContent = `
+        .ask-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:2000;padding:16px}
+        .ask-box{background:var(--surface,#fff);color:var(--text-primary,#111);border-radius:12px;padding:20px;width:min(92vw,380px);box-shadow:0 10px 40px rgba(0,0,0,.3)}
+        .ask-box h3{margin:0 0 6px;font-size:1.05rem}
+        .ask-box p{margin:0 0 12px;font-size:.9rem;opacity:.8}
+        .ask-box input{width:100%;box-sizing:border-box;padding:10px 12px;font-size:1rem;border:1px solid #bbb;border-radius:8px;margin-bottom:14px}
+        .ask-actions{display:flex;justify-content:flex-end;gap:8px}
+        @media print{.ask-overlay{display:none!important}}
+      `;
+      document.head.appendChild(style);
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'ask-overlay';
+    overlay.innerHTML = `
+      <div class="ask-box" role="dialog" aria-modal="true">
+        <h3>${Utils.escapeHtml(title)}</h3>
+        <p>${Utils.escapeHtml(hint)}</p>
+        <input type="number" min="0" step="any" inputmode="decimal" value="${Utils.escapeHtml(defaultValue)}">
+        <div class="ask-actions">
+          <button type="button" class="btn btn-secondary" data-act="cancel">Cancel</button>
+          <button type="button" class="btn btn-primary" data-act="ok">Confirm</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+
+    const input = overlay.querySelector('input');
+    const close = (value) => {
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+      resolve(value);
+    };
+    const submit = () => {
+      const n = Number(input.value);
+      close(Number.isFinite(n) && n > 0 ? n : null);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') close(null);
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        submit();
+      }
+    };
+
+    document.addEventListener('keydown', onKey);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) close(null);
+    });
+    overlay.querySelector('[data-act="ok"]').addEventListener('click', submit);
+    overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => close(null));
+
+    input.focus();
+    input.select();
+  });
+};
+
 /* ==========================================================================
- 2. API CLIENT & APPLICATION STATE
- ========================================================================== */
+   2. API CLIENT & APPLICATION STATE
+   ========================================================================== */
 const API = {
   async request(url, options = {}) {
     const res = await fetch(url, {
@@ -68,10 +134,10 @@ const API = {
     try {
       data = await res.json();
     } catch (_) {
-      /* সার্ভার JSON দেয়নি */
+      /* server did not return JSON */
     }
     if (!res.ok) {
-      throw new Error((data && data.error) || 'সার্ভার অনুরোধ ব্যর্থ হয়েছে');
+      throw new Error((data && data.error) || 'Server request failed');
     }
     return data;
   },
@@ -79,6 +145,7 @@ const API = {
   getState: () => API.request('/api/state'),
   updateShopName: (name) =>
     API.request('/api/shop', { method: 'PUT', body: JSON.stringify({ name }) }),
+  backup: () => API.request('/api/backup', { method: 'POST' }),
 
   addProduct: (payload) =>
     API.request('/api/products', { method: 'POST', body: JSON.stringify(payload) }),
@@ -117,13 +184,14 @@ const Store = {
     try {
       const state = await API.getState();
       this.db = { ...this.db, ...state };
-      if (!this.db.name || this.db.name !== SHOP_INFO.name) {
+      // The default name is set only when the database has no name at all
+      if (!this.db.name) {
         this.db.name = SHOP_INFO.name;
         API.updateShopName(SHOP_INFO.name).catch(() => {});
       }
     } catch (err) {
       console.error('Failed to sync with backend:', err);
-      Utils.showToast('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে!');
+      Utils.showToast('Could not connect to the server!');
     }
   },
 
@@ -135,8 +203,8 @@ const Store = {
 };
 
 /* ==========================================================================
- 3. NAVIGATION & SHOP HEADER MODULE
- ========================================================================== */
+   3. NAVIGATION & SHOP HEADER MODULE
+   ========================================================================== */
 const HeaderNav = {
   init() {
     $$('.nav-btn').forEach((btn) => {
@@ -156,8 +224,11 @@ const HeaderNav = {
 };
 
 /* ==========================================================================
- 4. BILLING & POS CART MODULE
- ========================================================================== */
+   4. BILLING & POS CART MODULE
+   ========================================================================== */
+const DEFAULT_CUSTOMER_HINT =
+  'Type a saved customer name or phone number to auto-fill their details.';
+
 const BillingModule = {
   init() {
     $('#cName').addEventListener('input', () => this.handleCustomerLookup('name'));
@@ -210,29 +281,29 @@ const BillingModule = {
 
     if (knownCustomer) {
       const due = Store.getCustomerDue(knownCustomer.id);
-      $('#cStatusBadge').textContent = 'পুরাতন ক্রেতা';
+      $('#cStatusBadge').textContent = 'Existing customer';
       $('#cStatusBadge').className = 'badge badge-accent';
       $('#cInfo').textContent =
         due > 0
-          ? `সংরক্ষিত ক্রেতা। বর্তমান বকেয়া রয়েছে: ${Utils.currency(due)}`
-          : 'সংরক্ষিত ক্রেতা। বর্তমান কোনো বকেয়া নেই।';
+          ? `Saved customer. Current due: ${Utils.currency(due)}`
+          : 'Saved customer. No current due.';
     } else {
-      $('#cStatusBadge').textContent = 'নতুন ক্রেতা';
+      $('#cStatusBadge').textContent = 'New customer';
       $('#cStatusBadge').className = 'badge badge-neutral';
-      $('#cInfo').textContent = 'আগের ক্রেতার নাম বা মোবাইল লিখলে বাকি তথ্য স্বয়ংক্রিয়ভাবে চলে আসবে।';
+      $('#cInfo').textContent = DEFAULT_CUSTOMER_HINT;
     }
 
     $('#bDisc').value = Number(sale.disc || 0);
     $('#bPaid').value = Number(sale.paid || 0);
 
     this.render();
-    Utils.showToast(`বিল #${sale.id} এডিটের জন্য লোড হয়েছে।`);
+    Utils.showToast(`Bill #${sale.id} loaded for editing.`);
   },
 
   handleCustomerLookup(field) {
     const val = (field === 'name' ? $('#cName').value : $('#cPhone').value).trim();
     if (!val) {
-      $('#cStatusBadge').textContent = 'নতুন ক্রেতা';
+      $('#cStatusBadge').textContent = 'New customer';
       $('#cStatusBadge').className = 'badge badge-neutral';
       return;
     }
@@ -253,13 +324,13 @@ const BillingModule = {
 
     const due = Store.getCustomerDue(customer.id);
     const badge = $('#cStatusBadge');
-    badge.textContent = 'পুরাতন ক্রেতা';
+    badge.textContent = 'Existing customer';
     badge.className = 'badge badge-accent';
 
     $('#cInfo').textContent =
       due > 0
-        ? `সংরক্ষিত ক্রেতা। পূর্বের বকেয়া রয়েছে: ${Utils.currency(due)}`
-        : 'সংরক্ষিত ক্রেতা। পূর্বের কোনো বকেয়া নেই।';
+        ? `Saved customer. Previous due: ${Utils.currency(due)}`
+        : 'Saved customer. No previous due.';
   },
 
   handleProductInput() {
@@ -268,10 +339,10 @@ const BillingModule = {
     const hint = $('#iHint');
 
     if (product) {
-      hint.textContent = `স্টকে মজুদ: ${Utils.number(product.stock)} টি`;
+      hint.textContent = `In stock: ${Utils.number(product.stock)}`;
       $('#iPrice').value = product.sell;
     } else if (name) {
-      hint.textContent = 'স্টকের বাইরের পণ্য';
+      hint.textContent = 'Item not in stock list';
     } else {
       hint.textContent = '';
     }
@@ -283,12 +354,12 @@ const BillingModule = {
     const qtyVal = parseFloat($('#iQty').value);
 
     if (!name) {
-      Utils.showToast('অনুগ্রহ করে পণ্যের নাম লিখুন।');
+      Utils.showToast('Please enter the item name.');
       $('#iName').focus();
       return;
     }
     if (priceVal === '' || isNaN(Number(priceVal))) {
-      Utils.showToast('পণ্যের সঠিক দাম লিখুন।');
+      Utils.showToast('Please enter a valid price.');
       $('#iPrice').focus();
       return;
     }
@@ -352,9 +423,9 @@ const BillingModule = {
     $('#cName').value = '';
     $('#cPhone').value = '';
     $('#cAddr').value = '';
-    $('#cStatusBadge').textContent = 'নতুন ক্রেতা';
+    $('#cStatusBadge').textContent = 'New customer';
     $('#cStatusBadge').className = 'badge badge-neutral';
-    $('#cInfo').textContent = 'আগের ক্রেতার নাম বা মোবাইল লিখলে বাকি তথ্য স্বয়ংক্রিয়ভাবে চলে আসবে।';
+    $('#cInfo').textContent = DEFAULT_CUSTOMER_HINT;
     this.render();
   },
 
@@ -364,34 +435,45 @@ const BillingModule = {
     if (banner) {
       banner.hidden = !isEditing;
       if (isEditing) {
-        $('#editBillTitle').textContent = `বিল #${Store.editingSaleId} এডিট মোডে আছে`;
+        $('#editBillTitle').textContent = `Bill #${Store.editingSaleId} is in edit mode`;
       }
     }
 
-    $('#cartHeading').textContent = isEditing ? `মেমো / বিল #${Store.editingSaleId} (এডিট)` : 'বর্তমান মেমো / বিল';
-    $('#bSave').textContent = isEditing ? 'আপডেট করুন' : 'সংরক্ষণ';
+    $('#cartHeading').textContent = isEditing ? `Memo / Bill #${Store.editingSaleId} (Editing)` : 'Current Memo / Bill';
+    $('#bSave').textContent = isEditing ? 'Update' : 'Save';
     $('#bSavePrint').innerHTML = isEditing
-      ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>আপডেট ও প্রিন্ট`
-      : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>সংরক্ষণ ও প্রিন্ট`;
+      ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>Update &amp; Print`
+      : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>Save &amp; Print`;
   },
 
   async completeSale(shouldPrint) {
     if (!Store.cart.length) {
-      Utils.showToast('বিলে এখনো কোনো পণ্য যোগ করা হয়নি!');
+      Utils.showToast('No items have been added to the bill yet!');
       return;
     }
 
     const totals = this.calculateTotals();
+    const custName = $('#cName').value.trim();
+    const custPhone = $('#cPhone').value.trim();
+    const paidNow = Math.min(totals.paid, totals.total);
+
+    // A due amount needs an identified customer, otherwise it can never be collected
+    if (totals.total - paidNow > 0.005 && !custName && !custPhone) {
+      Utils.showToast('To leave a due amount, enter the customer name or phone number.');
+      $('#cName').focus();
+      return;
+    }
+
     const payload = {
       cust: {
-        name: $('#cName').value.trim(),
-        phone: $('#cPhone').value.trim(),
+        name: custName,
+        phone: custPhone,
         addr: $('#cAddr').value.trim(),
       },
       items: Store.cart,
       disc: totals.discount,
       total: totals.total,
-      paid: Math.min(totals.paid, totals.total),
+      paid: paidNow,
     };
 
     const editingId = Store.editingSaleId;
@@ -408,8 +490,8 @@ const BillingModule = {
       App.renderAll();
       Utils.showToast(
         editingId !== null && editingId !== undefined
-          ? `বিল #${saleRecord.id} সফলভাবে আপডেট হয়েছে!`
-          : 'বিল সার্ভারে সংরক্ষিত হয়েছে!'
+          ? `Bill #${saleRecord.id} updated successfully!`
+          : 'Bill saved successfully!'
       );
 
       if (shouldPrint) {
@@ -433,38 +515,38 @@ const BillingModule = {
     $('#prodList').innerHTML = Store.db.products
       .map(
         (p) =>
-          `<option value="${Utils.escapeHtml(p.name)}" label="${Utils.currency(p.sell)} (স্টক: ${Utils.number(p.stock)})">`
+          `<option value="${Utils.escapeHtml(p.name)}" label="${Utils.currency(p.sell)} (Stock: ${Utils.number(p.stock)})">`
       )
       .join('');
 
-    $('#cartCount').textContent = `${Utils.number(Store.cart.length)} টি পণ্য`;
+    $('#cartCount').textContent = `${Utils.number(Store.cart.length)} items`;
 
     const cartBody = $('#cartBody');
     if (!Store.cart.length) {
       cartBody.innerHTML =
-        '<tr><td colspan="5" class="empty-state">বিলে এখনো কোনো পণ্য নেই। বাম পাশ থেকে পণ্যের নাম ও দাম লিখে যোগ করুন।</td></tr>';
+        '<tr><td colspan="5" class="empty-state">No items in the bill yet. Enter an item name and price on the left to add it.</td></tr>';
     } else {
       cartBody.innerHTML = Store.cart
         .map(
           (item, idx) => `
-          <tr>
-            <td>
-              <strong>${Utils.escapeHtml(item.name)}</strong>
-              ${item.pid ? '' : '<span class="badge badge-warn" style="margin-left:6px">স্টকের বাইরে</span>'}
-            </td>
-            <td class="num">
-              <input type="number" min="0" step="any" value="${item.price}"
-                onchange="BillingModule.updateCartItem(${idx}, 'price', this.value)">
-            </td>
-            <td class="num">
-              <input type="number" min="0.01" step="any" value="${item.qty}"
-                onchange="BillingModule.updateCartItem(${idx}, 'qty', this.value)">
-            </td>
-            <td class="num"><strong>${Utils.currency(item.price * item.qty)}</strong></td>
-            <td class="center">
-              <button type="button" class="btn-danger-icon" onclick="BillingModule.removeCartItem(${idx})" title="সরান">✕</button>
-            </td>
-          </tr>`
+        <tr>
+          <td>
+            <strong>${Utils.escapeHtml(item.name)}</strong>
+            ${item.pid ? '' : '<span class="badge badge-warn" style="margin-left:6px">Not in stock list</span>'}
+          </td>
+          <td class="num">
+            <input type="number" min="0" step="any" value="${item.price}"
+              onchange="BillingModule.updateCartItem(${idx}, 'price', this.value)">
+          </td>
+          <td class="num">
+            <input type="number" min="0.01" step="any" value="${item.qty}"
+              onchange="BillingModule.updateCartItem(${idx}, 'qty', this.value)">
+          </td>
+          <td class="num"><strong>${Utils.currency(item.price * item.qty)}</strong></td>
+          <td class="center">
+            <button type="button" class="btn-danger-icon" onclick="BillingModule.removeCartItem(${idx})" title="Remove">✕</button>
+          </td>
+        </tr>`
         )
         .join('');
     }
@@ -474,12 +556,12 @@ const BillingModule = {
     const isDue = diff > 0;
 
     $('#totals').innerHTML = `
-      <div class="summary-row"><span>মোট মূল্য</span><span>${Utils.currency(subtotal)}</span></div>
-      <div class="summary-row"><span>ছাড় (ডিসকাউন্ট)</span><span>− ${Utils.currency(discount)}</span></div>
-      <div class="summary-row grand-total"><span>সর্বমোট প্রদেয়</span><span>${Utils.currency(total)}</span></div>
-      <div class="summary-row"><span>নগদ জমা</span><span>${Utils.currency(paid)}</span></div>
+      <div class="summary-row"><span>Subtotal</span><span>${Utils.currency(subtotal)}</span></div>
+      <div class="summary-row"><span>Discount</span><span>− ${Utils.currency(discount)}</span></div>
+      <div class="summary-row grand-total"><span>Total Payable</span><span>${Utils.currency(total)}</span></div>
+      <div class="summary-row"><span>Cash Paid</span><span>${Utils.currency(paid)}</span></div>
       <div class="summary-row ${isDue ? 'text-due' : ''}">
-        <span>${isDue ? 'বকেয়া (বাকি)' : 'ফেরত (চেঞ্জ)'}</span>
+        <span>${isDue ? 'Due' : 'Change'}</span>
         <span>${Utils.currency(Math.abs(diff))}</span>
       </div>
     `;
@@ -487,8 +569,8 @@ const BillingModule = {
 };
 
 /* ==========================================================================
- 5. RECEIPT & PRINTING MODULE
- ========================================================================== */
+   5. RECEIPT & PRINTING MODULE
+   ========================================================================== */
 const ReceiptModule = {
   init() {
     $('#bPrint').addEventListener('click', () => this.print());
@@ -500,18 +582,18 @@ const ReceiptModule = {
   show(sale) {
     const cust = sale.cust || {};
     const due = Math.max(0, Number(sale.total || 0) - Number(sale.paid || 0));
-    const dueText = due === 0 ? '000' : Utils.amount(due);
+    const dueText = due < 0.005 ? '0' : Utils.amount(due);
 
     const rowsHtml = sale.items
       .map(
         (item, idx) => `
-        <tr class="item-row">
-          <td class="col-sl">${idx + 1}</td>
-          <td class="col-desc">${Utils.escapeHtml(item.name)}</td>
-          <td class="col-qty">${Utils.amount(item.qty)}</td>
-          <td class="col-rate">${Utils.amount(item.price)}</td>
-          <td class="col-amt">${Utils.amount(item.price * item.qty)}</td>
-        </tr>`
+      <tr class="item-row">
+        <td class="col-sl">${idx + 1}</td>
+        <td class="col-desc">${Utils.escapeHtml(item.name)}</td>
+        <td class="col-qty">${Utils.amount(item.qty)}</td>
+        <td class="col-rate">${Utils.amount(item.price)}</td>
+        <td class="col-amt">${Utils.amount(item.price * item.qty)}</td>
+      </tr>`
       )
       .join('');
 
@@ -530,7 +612,7 @@ const ReceiptModule = {
         <div>E-mail: ${Utils.escapeHtml(SHOP_INFO.email)}</div>
       </div>
 
-      <div class="inv-bill-to-title">Built in to:</div>
+      <div class="inv-bill-to-title">Billed to:</div>
       <div class="inv-customer-grid">
         <div class="inv-cust-left">
           <div>Name : ${Utils.escapeHtml(cust.name || '')}</div>
@@ -602,8 +684,8 @@ const ReceiptModule = {
 };
 
 /* ==========================================================================
- 6. CUSTOMERS MODULE
- ========================================================================== */
+   6. CUSTOMERS MODULE
+   ========================================================================== */
 const CustomerModule = {
   selectForBilling(index) {
     HeaderNav.switchTab('bill');
@@ -612,9 +694,20 @@ const CustomerModule = {
 
   async collectDue(index) {
     const customer = Store.db.customers[index];
+    if (!customer) return;
+
     const totalDue = Store.getCustomerDue(customer.id);
-    const input = prompt(`কত টাকা বকেয়া আদায় হলো? (মোট বাকি: ${Utils.currency(totalDue)})`);
-    const amount = Number(input);
+    if (!(totalDue > 0)) {
+      Utils.showToast('This customer has no due amount.');
+      return;
+    }
+
+    // prompt() does not work in Electron, so a custom modal is used
+    const amount = await Utils.askAmount({
+      title: `Collect Due — ${customer.name || customer.phone || 'Customer'}`,
+      hint: `Total due: ${Utils.currency(totalDue)}. How much was collected?`,
+      defaultValue: String(Math.round(totalDue * 100) / 100),
+    });
 
     if (!(amount > 0)) return;
 
@@ -622,7 +715,7 @@ const CustomerModule = {
       await API.collectDue(customer.id, amount);
       await Store.sync();
       App.renderAll();
-      Utils.showToast('বকেয়া টাকা সফলভাবে সমন্বয় করা হয়েছে।');
+      Utils.showToast('Due payment recorded successfully.');
     } catch (err) {
       Utils.showToast(err.message);
     }
@@ -630,7 +723,7 @@ const CustomerModule = {
 
   async deleteCustomer(index) {
     const customer = Store.db.customers[index];
-    if (!confirm(`"${customer.name}"-কে তালিকা থেকে মুছে ফেলবেন? (আগের বিলের হিসাব সংরক্ষিত থাকবে)`)) {
+    if (!confirm(`Remove "${customer.name}" from the list? (Past bill records will be kept.)`)) {
       return;
     }
 
@@ -638,7 +731,7 @@ const CustomerModule = {
       await API.deleteCustomer(customer.id);
       await Store.sync();
       App.renderAll();
-      Utils.showToast('ক্রেতা তালিকা থেকে মুছে ফেলা হয়েছে।');
+      Utils.showToast('Customer removed from the list.');
     } catch (err) {
       Utils.showToast(err.message);
     }
@@ -648,7 +741,7 @@ const CustomerModule = {
     const tbody = $('#custBody');
     if (!Store.db.customers.length) {
       tbody.innerHTML =
-        '<tr><td colspan="6" class="empty-state">এখনো কোনো ক্রেতা সংরক্ষিত নেই। ক্রেতার নাম দিয়ে বিল তৈরি করলে এখানে জমা হবে।</td></tr>';
+        '<tr><td colspan="6" class="empty-state">No customers saved yet. They will appear here when you create a bill with a customer name.</td></tr>';
       return;
     }
 
@@ -660,30 +753,30 @@ const CustomerModule = {
           .reduce((sum, s) => sum + s.total, 0);
 
         return `
-          <tr>
-            <td><strong>${Utils.escapeHtml(cust.name || '—')}</strong></td>
-            <td>${Utils.escapeHtml(cust.phone || '—')}</td>
-            <td>${Utils.escapeHtml(cust.addr || '—')}</td>
-            <td class="num">${Utils.currency(totalBought)}</td>
-            <td class="num ${due > 0 ? 'text-due' : ''}">${Utils.currency(due)}</td>
-            <td class="right" style="white-space:nowrap">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="CustomerModule.selectForBilling(${idx})">বিল করুন</button>
-              ${
-                due > 0
-                  ? `<button type="button" class="btn btn-primary btn-sm" onclick="CustomerModule.collectDue(${idx})">বাকি আদায়</button>`
-                  : ''
-              }
-              <button type="button" class="btn-danger-icon" onclick="CustomerModule.deleteCustomer(${idx})" title="মুছুন">✕</button>
-            </td>
-          </tr>`;
+        <tr>
+          <td><strong>${Utils.escapeHtml(cust.name || '—')}</strong></td>
+          <td>${Utils.escapeHtml(cust.phone || '—')}</td>
+          <td>${Utils.escapeHtml(cust.addr || '—')}</td>
+          <td class="num">${Utils.currency(totalBought)}</td>
+          <td class="num ${due > 0 ? 'text-due' : ''}">${Utils.currency(due)}</td>
+          <td class="right" style="white-space:nowrap">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="CustomerModule.selectForBilling(${idx})">Create Bill</button>
+            ${
+              due > 0
+                ? `<button type="button" class="btn btn-primary btn-sm" onclick="CustomerModule.collectDue(${idx})">Collect Due</button>`
+                : ''
+            }
+            <button type="button" class="btn-danger-icon" onclick="CustomerModule.deleteCustomer(${idx})" title="Delete">✕</button>
+          </td>
+        </tr>`;
       })
       .join('');
   },
 };
 
 /* ==========================================================================
- 7. INVENTORY & STOCK MODULE
- ========================================================================== */
+   7. INVENTORY & STOCK MODULE
+   ========================================================================== */
 const InventoryModule = {
   init() {
     $('#pAdd').addEventListener('click', () => this.addProduct());
@@ -692,7 +785,7 @@ const InventoryModule = {
   async addProduct() {
     const name = $('#pName').value.trim();
     if (!name) {
-      Utils.showToast('পণ্যের নাম লিখুন।');
+      Utils.showToast('Enter the product name.');
       $('#pName').focus();
       return;
     }
@@ -702,13 +795,13 @@ const InventoryModule = {
         name,
         buy: Number($('#pBuy').value) || 0,
         sell: Number($('#pSell').value) || 0,
-        stock: parseInt($('#pStock').value, 10) || 0,
+        stock: Number($('#pStock').value) || 0, // decimal stock (e.g. 2.5 kg) is kept as is
       });
 
       ['#pName', '#pBuy', '#pSell', '#pStock'].forEach((sel) => ($(sel).value = ''));
       await Store.sync();
       App.renderAll();
-      Utils.showToast('নতুন পণ্য স্টকে যোগ করা হয়েছে।');
+      Utils.showToast('New product added to stock.');
     } catch (err) {
       Utils.showToast(err.message);
     }
@@ -720,7 +813,7 @@ const InventoryModule = {
       await API.updateProduct(product.id, { [field]: Math.max(0, Number(value) || 0) });
       await Store.sync();
       this.render();
-      Utils.showToast('তথ্য আপডেট হয়েছে');
+      Utils.showToast('Updated');
     } catch (err) {
       Utils.showToast(err.message);
     }
@@ -728,57 +821,57 @@ const InventoryModule = {
 
   async deleteProduct(index) {
     const product = Store.db.products[index];
-    if (!confirm(`"${product.name}" পণ্যটি তালিকা থেকে মুছে ফেলবেন?`)) return;
+    if (!confirm(`Delete product "${product.name}" from the list?`)) return;
 
     try {
       await API.deleteProduct(product.id);
       await Store.sync();
       App.renderAll();
-      Utils.showToast('পণ্যটি মুছে ফেলা হয়েছে।');
+      Utils.showToast('Product deleted.');
     } catch (err) {
       Utils.showToast(err.message);
     }
   },
 
   render() {
-    $('#totalProdBadge').textContent = `${Utils.number(Store.db.products.length)} টি পণ্য`;
+    $('#totalProdBadge').textContent = `${Utils.number(Store.db.products.length)} products`;
     const tbody = $('#stockBody');
 
     if (!Store.db.products.length) {
       tbody.innerHTML =
-        '<tr><td colspan="5" class="empty-state">এখনো কোনো পণ্য যোগ করা হয়নি। উপর থেকে নতুন পণ্য যোগ করুন।</td></tr>';
+        '<tr><td colspan="5" class="empty-state">No products added yet. Add a new product above.</td></tr>';
       return;
     }
 
     tbody.innerHTML = Store.db.products
       .map(
         (prod, idx) => `
-          <tr>
-            <td><strong>${Utils.escapeHtml(prod.name)}</strong></td>
-            <td class="num">
-              <input type="number" min="0" step="any" value="${prod.buy}"
-                onchange="InventoryModule.updateProduct(${idx}, 'buy', this.value)">
-            </td>
-            <td class="num">
-              <input type="number" min="0" step="any" value="${prod.sell}"
-                onchange="InventoryModule.updateProduct(${idx}, 'sell', this.value)">
-            </td>
-            <td class="num">
-              <input type="number" min="0" value="${prod.stock}" class="${prod.stock <= 5 ? 'input-low' : ''}"
-                onchange="InventoryModule.updateProduct(${idx}, 'stock', this.value)">
-            </td>
-            <td class="right">
-              <button type="button" class="btn-danger-icon" onclick="InventoryModule.deleteProduct(${idx})" title="মুছুন">✕</button>
-            </td>
-          </tr>`
+        <tr>
+          <td><strong>${Utils.escapeHtml(prod.name)}</strong></td>
+          <td class="num">
+            <input type="number" min="0" step="any" value="${prod.buy}"
+              onchange="InventoryModule.updateProduct(${idx}, 'buy', this.value)">
+          </td>
+          <td class="num">
+            <input type="number" min="0" step="any" value="${prod.sell}"
+              onchange="InventoryModule.updateProduct(${idx}, 'sell', this.value)">
+          </td>
+          <td class="num">
+            <input type="number" min="0" step="any" value="${prod.stock}" class="${prod.stock <= 5 ? 'input-low' : ''}"
+              onchange="InventoryModule.updateProduct(${idx}, 'stock', this.value)">
+          </td>
+          <td class="right">
+            <button type="button" class="btn-danger-icon" onclick="InventoryModule.deleteProduct(${idx})" title="Delete">✕</button>
+          </td>
+        </tr>`
       )
       .join('');
   },
 };
 
 /* ==========================================================================
- 8. SALES REPORT MODULE
- ========================================================================== */
+   8. SALES REPORT MODULE
+   ========================================================================== */
 const ReportModule = {
   reprintSale(index) {
     HeaderNav.switchTab('bill');
@@ -796,8 +889,8 @@ const ReportModule = {
     const sale = Store.db.sales[index];
     if (!sale) return;
 
-    const custName = (sale.cust && (sale.cust.name || sale.cust.phone)) || 'সাধারণ ক্রেতা';
-    if (!confirm(`বিল #${sale.id} (${custName}, ${Utils.currency(sale.total)}) মুছে ফেলবেন? মোট হিসাব ও স্টক স্বয়ংক্রিয়ভাবে ঠিক হয়ে যাবে।`)) {
+    const custName = (sale.cust && (sale.cust.name || sale.cust.phone)) || 'Walk-in customer';
+    if (!confirm(`Delete bill #${sale.id} (${custName}, ${Utils.currency(sale.total)})? Totals and stock will be adjusted automatically.`)) {
       return;
     }
 
@@ -808,7 +901,7 @@ const ReportModule = {
       }
       await Store.sync();
       App.renderAll();
-      Utils.showToast(`বিল #${sale.id} মুছে ফেলা হয়েছে এবং হিসাব আপডেট হয়েছে।`);
+      Utils.showToast(`Bill #${sale.id} deleted and totals updated.`);
     } catch (err) {
       Utils.showToast(err.message);
     }
@@ -830,52 +923,83 @@ const ReportModule = {
       );
 
     const kpis = [
-      { label: 'আজকের মোট বিক্রি', value: Utils.currency(sumBy(todaySales, (s) => s.total)), cls: '' },
-      { label: 'আজকের নিট লাভ', value: Utils.currency(calcProfit(todaySales)), cls: 'kpi-profit' },
-      { label: 'সর্বমোট বিক্রি', value: Utils.currency(sumBy(Store.db.sales, (s) => s.total)), cls: '' },
-      { label: 'মোট বকেয়া (বাকি)', value: Utils.currency(sumBy(Store.db.sales, (s) => s.total - s.paid)), cls: 'kpi-due' },
+      { label: "Today's Total Sales", value: Utils.currency(sumBy(todaySales, (s) => s.total)), cls: '' },
+      { label: "Today's Net Profit", value: Utils.currency(calcProfit(todaySales)), cls: 'kpi-profit' },
+      { label: 'Total Sales (All Time)', value: Utils.currency(sumBy(Store.db.sales, (s) => s.total)), cls: '' },
+      { label: 'Total Due', value: Utils.currency(sumBy(Store.db.sales, (s) => s.total - s.paid)), cls: 'kpi-due' },
     ];
 
     $('#stats').innerHTML = kpis
       .map(
         (k) => `
-          <div class="kpi-card ${k.cls}">
-            <span class="kpi-label">${k.label}</span>
-            <div class="kpi-value">${k.value}</div>
-          </div>`
+      <div class="kpi-card ${k.cls}">
+        <span class="kpi-label">${k.label}</span>
+        <div class="kpi-value">${k.value}</div>
+      </div>`
       )
       .join('');
 
     const tbody = $('#salesBody');
     if (!Store.db.sales.length) {
-      tbody.innerHTML = '<tr><td colspan="5" class="empty-state">এখনো কোনো বিক্রয়ের হিসাব নেই।</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No sales recorded yet.</td></tr>';
       return;
     }
 
     tbody.innerHTML = Store.db.sales
       .map((sale, idx) => {
         const due = sale.total - sale.paid;
-        const custLabel = (sale.cust && (sale.cust.name || sale.cust.phone)) || 'সাধারণ ক্রেতা';
+        const custLabel = (sale.cust && (sale.cust.name || sale.cust.phone)) || 'Walk-in customer';
         return `
-          <tr>
-            <td>${Utils.formatDate(sale.date)}</td>
-            <td><strong>${Utils.escapeHtml(custLabel)}</strong></td>
-            <td class="num"><strong>${Utils.currency(sale.total)}</strong></td>
-            <td class="num ${due > 0 ? 'text-due' : ''}">${Utils.currency(due)}</td>
-            <td class="right" style="white-space:nowrap">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="ReportModule.reprintSale(${idx})">রসিদ</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="ReportModule.editSale(${idx})">এডিট</button>
-              <button type="button" class="btn-danger-icon" onclick="ReportModule.deleteSale(${idx})" title="বিল মুছুন">✕</button>
-            </td>
-          </tr>`;
+        <tr>
+          <td>${Utils.formatDate(sale.date)}</td>
+          <td><strong>${Utils.escapeHtml(custLabel)}</strong></td>
+          <td class="num"><strong>${Utils.currency(sale.total)}</strong></td>
+          <td class="num ${due > 0 ? 'text-due' : ''}">${Utils.currency(due)}</td>
+          <td class="right" style="white-space:nowrap">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="ReportModule.reprintSale(${idx})">Receipt</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="ReportModule.editSale(${idx})">Edit</button>
+            <button type="button" class="btn-danger-icon" onclick="ReportModule.deleteSale(${idx})" title="Delete bill">✕</button>
+          </td>
+        </tr>`;
       })
       .join('');
   },
 };
 
 /* ==========================================================================
- 9. APPLICATION BOOTSTRAP
- ========================================================================== */
+   9. BACKUP MODULE
+   ========================================================================== */
+const BackupModule = {
+  init() {
+    const header = $('.app-header') || $('header');
+    if (!header) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'bBackup';
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.textContent = 'Backup';
+    btn.title = 'Saves a copy of your data in the backups folder next to shop.db';
+    btn.addEventListener('click', () => this.run(btn));
+    header.appendChild(btn);
+  },
+
+  async run(btn) {
+    btn.disabled = true;
+    try {
+      await API.backup();
+      Utils.showToast('Backup created (in the backups folder next to shop.db).');
+    } catch (err) {
+      Utils.showToast(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  },
+};
+
+/* ==========================================================================
+   10. APPLICATION BOOTSTRAP
+   ========================================================================== */
 const App = {
   async init() {
     await Store.sync();
@@ -883,6 +1007,7 @@ const App = {
     BillingModule.init();
     ReceiptModule.init();
     InventoryModule.init();
+    BackupModule.init();
     this.renderAll();
   },
 

@@ -4,12 +4,12 @@ const path = require('path');
 const fs = require('fs');
 
 /**
- * ডেটাবেস ফাইল (shop.db) কোথায় থাকবে:
- *  1. SHOP_DB_DIR (টেস্ট / কাস্টম ফোল্ডারের জন্য)
- *  2. PORTABLE_EXECUTABLE_DIR -> portable .exe এর আসল ফোল্ডার
- *     (process.execPath portable-এ temp ফোল্ডার দেখায়, তাই সেখানে রাখলে ডেটা হারিয়ে যেত)
- *  3. Electron প্যাকেজড হলে userData ফোল্ডার
- *  4. সাধারণ Node মোডে প্রোজেক্ট ফোল্ডার
+ * Where the database file (shop.db) lives:
+ * 1. SHOP_DB_DIR (for tests / custom folder)
+ * 2. PORTABLE_EXECUTABLE_DIR -> the real folder of the portable .exe
+ *    (process.execPath points to a temp folder in portable mode, so data would be lost there)
+ * 3. Electron packaged app -> userData folder
+ * 4. Plain Node mode -> project folder
  */
 function resolveDbDir() {
   if (process.env.SHOP_DB_DIR) return process.env.SHOP_DB_DIR;
@@ -18,7 +18,7 @@ function resolveDbDir() {
     const { app } = require('electron');
     if (app && app.isPackaged) return app.getPath('userData');
   } catch (_) {
-    /* সাধারণ Node মোড */
+    /* plain Node mode */
   }
   return __dirname;
 }
@@ -31,6 +31,10 @@ const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
+// Important: `module.exports = db` is used below, so db.close gets overwritten later.
+// Keep a reference to the real close function first (otherwise close() would call itself forever).
+const nativeClose = db.close.bind(db);
+
 /* ---------------------------------------------------------------- schema */
 const SCHEMA_VERSION = 2;
 
@@ -39,7 +43,7 @@ function migrateSchema() {
 
   db.pragma('foreign_keys = OFF');
   db.transaction(() => {
-    // পুরনো (v1) স্কিমা থাকলে ডেটা না হারিয়ে *_old_v1 নামে সরিয়ে রাখা হয়
+    // If an old (v1) schema exists, move it aside as *_old_v1 without losing data
     const hasOld = db
       .prepare("SELECT 1 FROM pragma_table_info('products') WHERE name = 'sell_price'")
       .get();
@@ -94,7 +98,7 @@ function migrateSchema() {
         qty     REAL NOT NULL
       );
 
-      CREATE INDEX IF NOT EXISTS idx_sales_cid ON sales(cid);
+      CREATE INDEX IF NOT EXISTS idx_sales_cid  ON sales(cid);
       CREATE INDEX IF NOT EXISTS idx_sales_date ON sales(date);
       CREATE INDEX IF NOT EXISTS idx_items_sale ON sale_items(sale_id);
     `);
@@ -163,9 +167,18 @@ function getState() {
   };
 }
 
+// Safe backup (a full, consistent copy including WAL data)
+function backupTo(file) {
+  return db.backup(file); // returns a Promise
+}
+
 function close() {
   try {
-    db.close();
+    if (db.open) {
+      // Merge all WAL data into shop.db, then close
+      db.pragma('wal_checkpoint(TRUNCATE)');
+      nativeClose();
+    }
   } catch (_) {
     /* ignore */
   }
@@ -174,9 +187,11 @@ function close() {
 module.exports = db;
 module.exports.db = db;
 module.exports.dbPath = dbPath;
+module.exports.dbDir = dbDir;
 module.exports.round2 = round2;
 module.exports.getState = getState;
 module.exports.getSaleById = getSaleById;
 module.exports.getShopName = getShopName;
 module.exports.setShopName = setShopName;
+module.exports.backupTo = backupTo;
 module.exports.close = close;

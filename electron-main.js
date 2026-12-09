@@ -1,19 +1,16 @@
 'use strict';
 const { app, BrowserWindow, dialog } = require('electron');
 
-// একই সময়ে দুইটা কপি চালু হলে একই ডেটাবেস নিয়ে গোলমাল হয়, তাই একটাই চলবে
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-}
-
 let mainWindow = null;
+let backendStarted = false;
 
 async function startBackend() {
   const { start } = require('./server');
+  backendStarted = true;
   try {
     return await start(3000);
   } catch (err) {
-    if (err.code === 'EADDRINUSE') return start(0); // 3000 ব্যস্ত থাকলে ফাঁকা পোর্ট নেবে
+    if (err.code === 'EADDRINUSE') return start(0); // if port 3000 is busy, use any free port
     throw err;
   }
 }
@@ -23,7 +20,7 @@ async function createWindow() {
   try {
     ({ port } = await startBackend());
   } catch (err) {
-    dialog.showErrorBox('Shop Management System', 'সার্ভার চালু করা যায়নি:\n' + err.message);
+    dialog.showErrorBox('Shop Management System', 'Could not start the server:\n' + err.message);
     app.quit();
     return;
   }
@@ -39,23 +36,32 @@ async function createWindow() {
   mainWindow.loadURL(`http://127.0.0.1:${port}`);
 }
 
-app.on('second-instance', () => {
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  }
-});
+// Two copies running at the same time would fight over the same database, so only one may run.
+// The second copy never starts the server or opens the database.
+const gotLock = app.requestSingleInstanceLock();
 
-app.whenReady().then(createWindow);
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
+  app.whenReady().then(createWindow);
 
-app.on('will-quit', () => {
-  try {
-    require('./database').close(); // WAL ফাইল ঠিকমতো বন্ধ হয়
-  } catch (_) {
-    /* ignore */
-  }
-});
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+
+  app.on('will-quit', () => {
+    if (!backendStarted) return;
+    try {
+      require('./database').close(); // merges the WAL file into shop.db and closes cleanly
+    } catch (_) {
+      /* ignore */
+    }
+  });
+}

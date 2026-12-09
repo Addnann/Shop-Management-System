@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Dewan Computer — স্মার্ট POS ও ইনভেন্টরি</title>
+  <title>Dewan Computer — Smart POS &amp; Inventory</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -22,22 +22,22 @@
         </div>
       </div>
 
-      <nav class="main-nav" role="tablist" aria-label="প্রধান মেনু">
+      <nav class="main-nav" role="tablist" aria-label="Main menu">
         <button role="tab" class="nav-btn" data-tab="bill" aria-selected="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-          <span>বিল তৈরি</span>
+          <span>Create Bill</span>
         </button>
         <button role="tab" class="nav-btn" data-tab="cust" aria-selected="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-          <span>ক্রেতা তালিকা</span>
+          <span>Customers</span>
         </button>
         <button role="tab" class="nav-btn" data-tab="stock" aria-selected="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
-          <span>পণ্য ও স্টক</span>
+          <span>Products &amp; Stock</span>
         </button>
         <button role="tab" class="nav-btn" data-tab="report" aria-selected="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-          <span>বিক্রয় হিসাব</span>
+          <span>Sales Report</span>
         </button>
       </nav>
     </header>
@@ -49,10 +49,10 @@
         <div id="editBillBanner" class="card" hidden style="border-color: var(--warn); background: var(--warn-soft); margin-bottom: 18px; padding: 14px 18px;">
           <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
             <div>
-              <strong style="color: var(--text-primary);" id="editBillTitle">সংরক্ষিত বিল এডিট করা হচ্ছে</strong>
-              <p class="helper-text" style="margin: 2px 0 0;">তথ্য বা পণ্য পরিবর্তন করে নিচে <strong>আপডেট করুন</strong> চাপুন, অথবা বাতিল করতে <strong>এডিট বাতিল</strong> চাপুন।</p>
+              <strong style="color: var(--text-primary);" id="editBillTitle">Editing a saved bill</strong>
+              <p class="helper-text" style="margin: 2px 0 0;">Change the details or items, then press <strong>Update</strong> below, or press <strong>Cancel Edit</strong> to discard.</p>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="bCancelEdit">এডিট বাতিল</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="bCancelEdit">Cancel Edit</button>
           </div>
         </div>
 
@@ -61,49 +61,49 @@
           <div class="pos-left">
             <div class="card">
               <div class="card-header">
-                <h2>ক্রেতার তথ্য</h2>
-                <span class="badge badge-neutral" id="cStatusBadge">নতুন ক্রেতা</span>
+                <h2>Customer Details</h2>
+                <span class="badge badge-neutral" id="cStatusBadge">New customer</span>
               </div>
               <div class="form-grid">
                 <div class="form-group span-2">
-                  <label for="cName">ক্রেতার নাম</label>
-                  <input id="cName" type="text" list="nameList" autocomplete="off" placeholder="নাম লিখুন বা তালিকা থেকে বেছে নিন">
+                  <label for="cName">Customer Name</label>
+                  <input id="cName" type="text" list="nameList" autocomplete="off" placeholder="Type a name or pick from the list">
                 </div>
                 <div class="form-group">
-                  <label for="cPhone">মোবাইল নম্বর</label>
+                  <label for="cPhone">Phone Number</label>
                   <input id="cPhone" type="tel" list="phoneList" autocomplete="off" inputmode="tel" placeholder="017XXXXXXXX">
                 </div>
                 <div class="form-group span-3">
-                  <label for="cAddr">ঠিকানা</label>
-                  <input id="cAddr" type="text" autocomplete="off" placeholder="গ্রাম / রোড / এলাকা">
+                  <label for="cAddr">Address</label>
+                  <input id="cAddr" type="text" autocomplete="off" placeholder="Village / Road / Area">
                 </div>
               </div>
-              <p class="helper-text" id="cInfo">আগের ক্রেতার নাম বা মোবাইল লিখলে বাকি তথ্য স্বয়ংক্রিয়ভাবে চলে আসবে।</p>
+              <p class="helper-text" id="cInfo">Type a saved customer name or phone number to auto-fill their details.</p>
             </div>
 
             <div class="card">
               <div class="card-header">
-                <h2>পণ্য যোগ করুন</h2>
+                <h2>Add Item</h2>
                 <span class="helper-inline" id="iHint"></span>
               </div>
               <div class="form-grid product-entry-grid">
                 <div class="form-group span-2">
-                  <label for="iName">পণ্যের নাম</label>
-                  <input id="iName" type="text" list="prodList" autocomplete="off" placeholder="পণ্য খুঁজুন বা নতুন নাম লিখুন">
+                  <label for="iName">Item Name</label>
+                  <input id="iName" type="text" list="prodList" autocomplete="off" placeholder="Search an item or type a new name">
                 </div>
                 <div class="form-group">
-                  <label for="iPrice">একক দাম (৳)</label>
+                  <label for="iPrice">Unit Price (Tk)</label>
                   <input id="iPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00">
                 </div>
                 <div class="form-group">
-                  <label for="iQty">পরিমাণ</label>
+                  <label for="iQty">Quantity</label>
                   <input id="iQty" type="number" min="0.01" step="any" value="1" inputmode="decimal">
                 </div>
               </div>
               <div class="card-actions end">
                 <button type="button" class="btn btn-primary" id="iAdd">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  বিলে যোগ করুন
+                  Add to Bill
                 </button>
               </div>
             </div>
@@ -113,18 +113,18 @@
           <div class="pos-right">
             <div class="card cart-card">
               <div class="card-header">
-                <h2 id="cartHeading">বর্তমান মেমো / বিল</h2>
-                <span class="badge badge-accent" id="cartCount">০ টি পণ্য</span>
+                <h2 id="cartHeading">Current Memo / Bill</h2>
+                <span class="badge badge-accent" id="cartCount">0 items</span>
               </div>
 
               <div class="table-wrap">
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th>পণ্য</th>
-                      <th class="num">দাম</th>
-                      <th class="num">পরিমাণ</th>
-                      <th class="num">মোট</th>
+                      <th>Item</th>
+                      <th class="num">Price</th>
+                      <th class="num">Qty</th>
+                      <th class="num">Total</th>
                       <th class="center"></th>
                     </tr>
                   </thead>
@@ -135,23 +135,23 @@
               <div class="checkout-box">
                 <div class="form-grid two-col">
                   <div class="form-group">
-                    <label for="bDisc">ছাড় / ডিসকাউন্ট (৳)</label>
+                    <label for="bDisc">Discount (Tk)</label>
                     <input id="bDisc" type="number" min="0" value="0" inputmode="decimal">
                   </div>
                   <div class="form-group">
-                    <label for="bPaid">নগদ জমা (৳)</label>
-                    <input id="bPaid" type="number" min="0" inputmode="decimal" placeholder="সম্পূর্ণ টাকা">
+                    <label for="bPaid">Cash Paid (Tk)</label>
+                    <input id="bPaid" type="number" min="0" inputmode="decimal" placeholder="Full amount">
                   </div>
                 </div>
 
                 <div class="summary-panel" id="totals"></div>
 
                 <div class="checkout-actions">
-                  <button type="button" class="btn btn-ghost" id="bClear">মুছুন</button>
-                  <button type="button" class="btn btn-secondary" id="bSave">সংরক্ষণ</button>
+                  <button type="button" class="btn btn-ghost" id="bClear">Clear</button>
+                  <button type="button" class="btn btn-secondary" id="bSave">Save</button>
                   <button type="button" class="btn btn-primary" id="bSavePrint">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                    সংরক্ষণ ও প্রিন্ট
+                    Save &amp; Print
                   </button>
                 </div>
               </div>
@@ -162,14 +162,14 @@
         <!-- Receipt Preview Card -->
         <div class="card receipt-section" id="receiptPanel" hidden>
           <div class="card-header">
-            <h2>রসিদ প্রিভিউ</h2>
+            <h2>Receipt Preview</h2>
             <div class="receipt-controls">
-              <select id="pSize" aria-label="কাগজের মাপ">
-                <option value="a4">সাধারণ কাগজ (A4)</option>
-                <option value="80">POS থার্মাল (৮০ মিমি)</option>
+              <select id="pSize" aria-label="Paper size">
+                <option value="a4">Standard Paper (A4)</option>
+                <option value="80">POS Thermal (80 mm)</option>
               </select>
-              <button type="button" class="btn btn-primary" id="bPrint">প্রিন্ট করুন</button>
-              <button type="button" class="btn btn-ghost" id="bCloseReceipt">বন্ধ করুন</button>
+              <button type="button" class="btn btn-primary" id="bPrint">Print</button>
+              <button type="button" class="btn btn-ghost" id="bCloseReceipt">Close</button>
             </div>
           </div>
           <div class="receipt-stage">
@@ -183,20 +183,20 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h2>সংরক্ষিত ক্রেতার তালিকা</h2>
-              <p class="helper-text">বিল সংরক্ষণ করলে ক্রেতার তথ্য ও বকেয়া হিসাব এখানে স্বয়ংক্রিয়ভাবে জমা হয়।</p>
+              <h2>Saved Customers</h2>
+              <p class="helper-text">When you save a bill, the customer's details and due balance are collected here automatically.</p>
             </div>
           </div>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>ক্রেতার নাম</th>
-                  <th>মোবাইল</th>
-                  <th>ঠিকানা</th>
-                  <th class="num">মোট কেনাকাটা</th>
-                  <th class="num">বর্তমান বাকি</th>
-                  <th class="right">অ্যাকশন</th>
+                  <th>Customer Name</th>
+                  <th>Phone</th>
+                  <th>Address</th>
+                  <th class="num">Total Purchases</th>
+                  <th class="num">Current Due</th>
+                  <th class="right">Actions</th>
                 </tr>
               </thead>
               <tbody id="custBody"></tbody>
@@ -209,45 +209,45 @@
       <section id="stock" class="tab-section">
         <div class="card">
           <div class="card-header">
-            <h2>নতুন পণ্য যোগ করুন</h2>
+            <h2>Add New Product</h2>
           </div>
           <div class="form-grid stock-grid">
             <div class="form-group span-2">
-              <label for="pName">পণ্যের নাম</label>
-              <input id="pName" type="text" placeholder="যেমন: মিনিকেট চাল (১ কেজি)">
+              <label for="pName">Product Name</label>
+              <input id="pName" type="text" placeholder="e.g. Keyboard ">
             </div>
             <div class="form-group">
-              <label for="pBuy">কেনা দাম (৳)</label>
+              <label for="pBuy">Buy Price (Tk)</label>
               <input id="pBuy" type="number" min="0" step="any" inputmode="decimal" placeholder="0">
             </div>
             <div class="form-group">
-              <label for="pSell">বিক্রি দাম (৳)</label>
+              <label for="pSell">Sell Price (Tk)</label>
               <input id="pSell" type="number" min="0" step="any" inputmode="decimal" placeholder="0">
             </div>
             <div class="form-group">
-              <label for="pStock">বর্তমান স্টক</label>
-              <input id="pStock" type="number" min="0" inputmode="numeric" placeholder="0">
+              <label for="pStock">Current Stock</label>
+              <input id="pStock" type="number" min="0" step="any" inputmode="decimal" placeholder="0">
             </div>
           </div>
           <div class="card-actions end">
-            <button type="button" class="btn btn-primary" id="pAdd">তালিকায় যোগ করুন</button>
+            <button type="button" class="btn btn-primary" id="pAdd">Add to List</button>
           </div>
         </div>
 
         <div class="card">
           <div class="card-header">
-            <h2>সব পণ্যের স্টক তালিকা</h2>
-            <span class="badge badge-neutral" id="totalProdBadge">০ টি পণ্য</span>
+            <h2>All Products &amp; Stock</h2>
+            <span class="badge badge-neutral" id="totalProdBadge">0 products</span>
           </div>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>পণ্যের নাম</th>
-                  <th class="num">কেনা দাম (৳)</th>
-                  <th class="num">বিক্রি দাম (৳)</th>
-                  <th class="num">মজুদ (স্টক)</th>
-                  <th class="right">মুছুন</th>
+                  <th>Product Name</th>
+                  <th class="num">Buy Price (Tk)</th>
+                  <th class="num">Sell Price (Tk)</th>
+                  <th class="num">In Stock</th>
+                  <th class="right">Delete</th>
                 </tr>
               </thead>
               <tbody id="stockBody"></tbody>
@@ -262,17 +262,17 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>বিক্রয়ের ইতিহাস (সব বিল)</h2>
+            <h2>Sales History (All Bills)</h2>
           </div>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>তারিখ ও সময়</th>
-                  <th>ক্রেতার নাম</th>
-                  <th class="num">মোট বিল</th>
-                  <th class="num">বাকি</th>
-                  <th class="right">রসিদ ও অ্যাকশন</th>
+                  <th>Date &amp; Time</th>
+                  <th>Customer Name</th>
+                  <th class="num">Bill Total</th>
+                  <th class="num">Due</th>
+                  <th class="right">Receipt &amp; Actions</th>
                 </tr>
               </thead>
               <tbody id="salesBody"></tbody>

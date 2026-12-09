@@ -16,8 +16,8 @@ router.get('/', (req, res) => {
 router.post('/', (req, res) => {
   const { name, buy, sell, stock } = req.body || {};
   const cleanName = String(name || '').trim().slice(0, 120);
-  if (!cleanName) return res.status(400).json({ error: 'পণ্যের নাম আবশ্যক।' });
-  if (nameTaken(cleanName)) return res.status(409).json({ error: 'এই নামে পণ্য আগেই আছে।' });
+  if (!cleanName) return res.status(400).json({ error: 'Product name is required.' });
+  if (nameTaken(cleanName)) return res.status(409).json({ error: 'A product with this name already exists.' });
 
   const info = db
     .prepare('INSERT INTO products (name, buy, sell, stock) VALUES (?, ?, ?, ?)')
@@ -28,13 +28,13 @@ router.post('/', (req, res) => {
 router.put('/:id', (req, res) => {
   const id = Number(req.params.id);
   const product = getProduct(id);
-  if (!product) return res.status(404).json({ error: 'পণ্য খুঁজে পাওয়া যায়নি।' });
+  if (!product) return res.status(404).json({ error: 'Product not found.' });
 
   const { name, buy, sell, stock } = req.body || {};
   if (name !== undefined) {
     const cleanName = String(name).trim().slice(0, 120);
-    if (!cleanName) return res.status(400).json({ error: 'পণ্যের নাম খালি রাখা যাবে না।' });
-    if (nameTaken(cleanName, id)) return res.status(409).json({ error: 'এই নামে পণ্য আগেই আছে।' });
+    if (!cleanName) return res.status(400).json({ error: 'Product name cannot be empty.' });
+    if (nameTaken(cleanName, id)) return res.status(409).json({ error: 'A product with this name already exists.' });
     product.name = cleanName;
   }
   if (buy !== undefined) product.buy = nonNeg(buy);
@@ -53,7 +53,7 @@ router.put('/:id', (req, res) => {
 
 router.delete('/:id', (req, res) => {
   const info = db.prepare('DELETE FROM products WHERE id = ?').run(Number(req.params.id));
-  if (!info.changes) return res.status(404).json({ error: 'পণ্য খুঁজে পাওয়া যায়নি।' });
+  if (!info.changes) return res.status(404).json({ error: 'Product not found.' });
   res.json({ success: true });
 });
 
