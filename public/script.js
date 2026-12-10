@@ -67,12 +67,11 @@ Utils.askAmount = function askAmount({ title, hint = '', defaultValue = '' }) {
       style.id = 'askStyle';
       style.textContent = `
         .ask-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:2000;padding:16px}
-        .ask-box{background:var(--surface,#fff);color:var(--text-primary,#111);border-radius:12px;padding:20px;width:min(92vw,380px);box-shadow:0 10px 40px rgba(0,0,0,.3)}
+        .ask-box{background:var(--bg-surface,#fff);color:var(--text-primary,#111);border-radius:12px;padding:20px;width:min(92vw,380px);box-shadow:0 10px 40px rgba(0,0,0,.3)}
         .ask-box h3{margin:0 0 6px;font-size:1.05rem}
         .ask-box p{margin:0 0 12px;font-size:.9rem;opacity:.8}
         .ask-box input{width:100%;box-sizing:border-box;padding:10px 12px;font-size:1rem;border:1px solid #bbb;border-radius:8px;margin-bottom:14px}
         .ask-actions{display:flex;justify-content:flex-end;gap:8px}
-        @media print{.ask-overlay{display:none!important}}
       `;
       document.head.appendChild(style);
     }
@@ -667,19 +666,7 @@ const ReceiptModule = {
   },
 
   print() {
-    let pageStyle = $('#pageStyle');
-    if (!pageStyle) {
-      pageStyle = document.createElement('style');
-      pageStyle.id = 'pageStyle';
-      document.head.appendChild(pageStyle);
-    }
-
-    pageStyle.textContent =
-      $('#pSize').value === '80'
-        ? '@page{size:80mm auto;margin:3mm}@media print{#receipt{width:74mm!important;max-width:74mm!important;padding:8px!important;font-size:11px}}'
-        : '@page{size:A4;margin:12mm}@media print{#receipt{width:100%!important;max-width:none!important;padding:10px!important}}';
-
-    window.print();
+    window.print(); // paper size (A4) is set in style.css via @page
   },
 };
 

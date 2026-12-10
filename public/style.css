@@ -1,6 +1,6 @@
 /* ==========================================================================
- 1. DESIGN TOKENS & THEME VARIABLES
- ========================================================================== */
+   1. DESIGN TOKENS & THEME VARIABLES
+   ========================================================================== */
 :root {
   --font-sans: "Hind Siliguri", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
 
@@ -76,8 +76,8 @@
 }
 
 /* ==========================================================================
- 2. RESET & BASE STYLES
- ========================================================================== */
+   2. RESET & BASE STYLES
+   ========================================================================== */
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -100,8 +100,8 @@ h2 {
 }
 
 /* ==========================================================================
- 3. APP SHELL & HEADER NAVIGATION
- ========================================================================== */
+   3. APP SHELL & HEADER NAVIGATION
+   ========================================================================== */
 .app-shell {
   max-width: 1180px;
   margin: 0 auto;
@@ -209,8 +209,8 @@ h2 {
 }
 
 /* ==========================================================================
- 4. LAYOUT GRIDS & CARDS
- ========================================================================== */
+   4. LAYOUT GRIDS & CARDS
+   ========================================================================== */
 .tab-section {
   display: none;
   animation: fadeIn 0.2s ease-out;
@@ -270,8 +270,8 @@ h2 {
 }
 
 /* ==========================================================================
- 5. FORMS, INPUTS & BUTTONS
- ========================================================================== */
+   5. FORMS, INPUTS & BUTTONS
+   ========================================================================== */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -420,8 +420,8 @@ input:focus, select:focus {
 }
 
 /* ==========================================================================
- 6. TABLES, BADGES & CHECKOUT SUMMARY
- ========================================================================== */
+   6. TABLES, BADGES & CHECKOUT SUMMARY
+   ========================================================================== */
 .table-wrap {
   overflow-x: auto;
   border-radius: var(--radius-sm);
@@ -531,8 +531,8 @@ input:focus, select:focus {
 }
 
 /* ==========================================================================
- 7. KPI STATS CARDS (REPORT TAB)
- ========================================================================== */
+   7. KPI STATS CARDS (REPORT TAB)
+   ========================================================================== */
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -571,8 +571,8 @@ input:focus, select:focus {
 }
 
 /* ==========================================================================
- 8. RECEIPT PREVIEW & PROFESSIONAL INVOICE TEMPLATE
- ========================================================================== */
+   8. RECEIPT PREVIEW & PROFESSIONAL INVOICE TEMPLATE
+   ========================================================================== */
 .receipt-section {
   margin-top: 20px;
 }
@@ -806,24 +806,80 @@ input:focus, select:focus {
   transform: translateY(0);
 }
 
+/* ==========================================================================
+   9. PRINT (A4 only)
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
 @media print {
-  body * { visibility: hidden; }
-  #receipt, #receipt * { visibility: visible; }
-  #receipt {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    height: auto;
+    background: #ffffff !important;
+  }
+
+  /* display:none is used (not visibility:hidden) so hidden parts take no space
+     and cannot create extra blank pages */
+  .app-header,
+  .toast,
+  .ask-overlay,
+  #editBillBanner,
+  .pos-layout,
+  .tab-section:not(#bill),
+  #receiptPanel > .card-header {
+    display: none !important;
+  }
+
+  .app-shell {
     max-width: none;
-    box-shadow: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .tab-section {
+    animation: none;
+  }
+
+  #receiptPanel {
+    margin: 0;
+    padding: 0;
     border: none;
+    box-shadow: none;
+    background: none;
+  }
+
+  .receipt-stage {
+    display: block;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  #receipt {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0;
+    padding: 0 !important;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    break-inside: avoid;
+    page-break-inside: avoid;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+
   .inv-table th {
     background: #008ef0 !important;
     color: #ffffff !important;
   }
+
   .inv-thank-you {
     color: #c81919 !important;
   }
