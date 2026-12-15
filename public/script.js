@@ -635,9 +635,13 @@ const ReceiptModule = {
         <tbody>
           ${rowsHtml}
           <tr class="inv-summary-row">
-            <td colspan="3" rowspan="3" class="inv-blank-cell"></td>
+            <td colspan="3" rowspan="4" class="inv-blank-cell"></td>
             <td class="inv-summary-label">Total</td>
             <td class="inv-summary-val">${Utils.amount(sale.total)}</td>
+          </tr>
+          <tr class="inv-summary-row">
+            <td class="inv-summary-label">Discount:</td>
+            <td class="inv-summary-val">${Utils.amount(sale.disc)}</td>
           </tr>
           <tr class="inv-summary-row">
             <td class="inv-summary-label">Paid:</td>
