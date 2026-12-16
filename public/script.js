@@ -8,7 +8,7 @@ const SHOP_INFO = {
   name: 'Dewan Computer',
   brandRed: 'Dewan',
   brandBlue: 'Computer',
-  address: 'Kacharigath Bazar, Dohar, Dhaka',
+  address: 'Kacharighath Bazar, Dohar, Dhaka',
   phone: '01640809945',
   email: 'abirdewan0164080@gmail.com',
 };
@@ -583,6 +583,12 @@ const ReceiptModule = {
     const due = Math.max(0, Number(sale.total || 0) - Number(sale.paid || 0));
     const dueText = due < 0.005 ? '0' : Utils.amount(due);
 
+    // Total = sum of all item amounts (before discount); sale.total is the amount after discount
+    const itemsTotal = Math.round(
+      sale.items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || 0), 0) * 100
+    ) / 100;
+    const discount = Math.max(0, Number(sale.disc || 0));
+
     const rowsHtml = sale.items
       .map(
         (item, idx) => `
@@ -635,9 +641,13 @@ const ReceiptModule = {
         <tbody>
           ${rowsHtml}
           <tr class="inv-summary-row">
-            <td colspan="3" rowspan="3" class="inv-blank-cell"></td>
+            <td colspan="3" rowspan="4" class="inv-blank-cell"></td>
             <td class="inv-summary-label">Total</td>
-            <td class="inv-summary-val">${Utils.amount(sale.total)}</td>
+            <td class="inv-summary-val">${Utils.amount(itemsTotal)}</td>
+          </tr>
+          <tr class="inv-summary-row">
+            <td class="inv-summary-label">Discount</td>
+            <td class="inv-summary-val">${Utils.amount(discount)}</td>
           </tr>
           <tr class="inv-summary-row">
             <td class="inv-summary-label">Paid:</td>
