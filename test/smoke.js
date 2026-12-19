@@ -180,6 +180,25 @@ const test = async (name, fn) => {
     assert.ok(fs.existsSync(path.join(r.data.dir, r.data.file)));
   });
 
+  await test('automatic backup: one file per day, valid DB, old ones pruned, manual ones kept', async () => {
+    const { autoBackup, dbDir } = require('../database');
+    const dir = path.join(dbDir, 'backups');
+    for (const day of ['2020-01-01', '2020-01-02', '2020-01-03']) fs.writeFileSync(path.join(dir, `auto-${day}.db`), 'old');
+    const manualBefore = fs.readdirSync(dir).filter((f) => f.startsWith('shop-')).length;
+    const file = autoBackup(2);
+    autoBackup(2); // second close on the same day must refresh, not add another file
+    const autos = fs.readdirSync(dir).filter((f) => /^auto-/.test(f));
+    assert.strictEqual(autos.length, 2); // pruned to the newest 2
+    assert.ok(autos.includes(path.basename(file)));
+    assert.ok(!autos.includes('auto-2020-01-01.db'));
+    assert.strictEqual(fs.readdirSync(dir).filter((f) => f.startsWith('shop-')).length, manualBefore);
+    assert.ok(!fs.readdirSync(dir).some((f) => f.endsWith('.tmp')));
+    const Database = require('better-sqlite3');
+    const copy = new Database(file, { readonly: true });
+    assert.ok(copy.prepare('SELECT COUNT(*) AS n FROM sales').get().n >= 3); // real data is inside
+    copy.close();
+  });
+
   await test('bad JSON / unknown API return a JSON error (not HTML)', async () => {
     const res = await fetch(base + '/api/products', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{bad' });
     assert.strictEqual(res.status, 400);

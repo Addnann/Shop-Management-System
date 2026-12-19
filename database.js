@@ -172,6 +172,36 @@ function backupTo(file) {
   return db.backup(file); // returns a Promise
 }
 
+/**
+ * Automatic backup, meant to run when the app closes.
+ * - Synchronous (VACUUM INTO), so it finishes before the app exits.
+ * - One file per day: backups/auto-YYYY-MM-DD.db (closing the app again the same day refreshes it
+ *   with the latest data), and only the newest `keep` days are kept.
+ * - Manual backups (shop-*.db from the Backup button) are never touched.
+ */
+function autoBackup(keep = 30) {
+  const dir = path.join(dbDir, 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const name = `auto-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.db`;
+  const target = path.join(dir, name);
+  const tmp = target + '.tmp';
+
+  if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+  db.prepare('VACUUM INTO ?').run(tmp); // consistent snapshot, includes WAL data
+  if (fs.existsSync(target)) fs.unlinkSync(target);
+  fs.renameSync(tmp, target);
+
+  // Keep only the newest `keep` automatic backups
+  const autos = fs.readdirSync(dir).filter((f) => /^auto-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
+  for (const old of autos.slice(0, Math.max(0, autos.length - keep))) {
+    try { fs.unlinkSync(path.join(dir, old)); } catch (_) { /* ignore */ }
+  }
+  return target;
+}
+
 function close() {
   try {
     if (db.open) {
@@ -194,4 +224,5 @@ module.exports.getSaleById = getSaleById;
 module.exports.getShopName = getShopName;
 module.exports.setShopName = setShopName;
 module.exports.backupTo = backupTo;
+module.exports.autoBackup = autoBackup;
 module.exports.close = close;

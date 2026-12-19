@@ -23,6 +23,18 @@ function logError(err) {
   }
 }
 
+// Automatic backup (called when the app closes). Never blocks the app from quitting.
+let autoBackupDone = false;
+function runAutoBackup() {
+  if (!backendStarted || autoBackupDone) return;
+  autoBackupDone = true;
+  try {
+    require('./database').autoBackup(30);
+  } catch (err) {
+    logError(err);
+  }
+}
+
 function showFatal(err) {
   logError(err);
   try {
@@ -66,6 +78,8 @@ async function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('did-fail-load', (_e, code, desc) => logError(`Page failed to load: ${code} ${desc}`));
   mainWindow.webContents.on('render-process-gone', (_e, details) => logError(`Renderer crashed: ${details && details.reason}`));
+  // Windows shutdown / restart / log off while the app is open
+  mainWindow.on('session-end', () => runAutoBackup());
   mainWindow.loadURL(`http://127.0.0.1:${port}`);
 }
 
@@ -91,6 +105,7 @@ if (!gotLock) {
 
   app.on('will-quit', () => {
     if (!backendStarted) return;
+    runAutoBackup(); // backup first, then close the database
     try {
       require('./database').close(); // merges the WAL file into shop.db and closes cleanly
     } catch (_) {
