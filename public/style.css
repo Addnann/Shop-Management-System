@@ -2,7 +2,7 @@
    1. DESIGN TOKENS & THEME VARIABLES
    ========================================================================== */
 :root {
-  --font-sans: "Hind Siliguri", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
 
   /* Light Theme Palette */
   --bg-app: #f4f6f8;

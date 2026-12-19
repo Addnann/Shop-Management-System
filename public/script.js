@@ -8,7 +8,7 @@ const SHOP_INFO = {
   name: 'Dewan Computer',
   brandRed: 'Dewan',
   brandBlue: 'Computer',
-  address: 'Kacharighath Bazar, Dohar, Dhaka',
+  address: 'Kacharigath Bazar, Dohar, Dhaka',
   phone: '01640809945',
   email: 'abirdewan0164080@gmail.com',
 };
@@ -46,12 +46,12 @@ const Utils = {
     const year = d.getFullYear();
     return `${day}/${month}/${year}`;
   },
-  showToast: (message) => {
+  showToast: (message, ms = 2600) => {
     const toast = $('#toast');
     toast.textContent = message;
     toast.classList.add('show');
     clearTimeout(Utils._toastTimer);
-    Utils._toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+    Utils._toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
   },
 };
 
@@ -178,11 +178,28 @@ const Store = {
   },
   cart: [],
   editingSaleId: null,
+  reportLimit: 100, // how many recent bills the Sales Report shows (older ones via "Show more")
+  dueByCustomer: new Map(),
+  boughtByCustomer: new Map(),
+
+  // Per-customer totals are computed once per sync (not once per customer per render)
+  rebuildIndexes() {
+    const due = new Map();
+    const bought = new Map();
+    for (const sale of this.db.sales) {
+      if (sale.cid === null || sale.cid === undefined) continue;
+      due.set(sale.cid, (due.get(sale.cid) || 0) + (sale.total - sale.paid));
+      bought.set(sale.cid, (bought.get(sale.cid) || 0) + sale.total);
+    }
+    this.dueByCustomer = due;
+    this.boughtByCustomer = bought;
+  },
 
   async sync() {
     try {
       const state = await API.getState();
       this.db = { ...this.db, ...state };
+      this.rebuildIndexes();
       // The default name is set only when the database has no name at all
       if (!this.db.name) {
         this.db.name = SHOP_INFO.name;
@@ -195,9 +212,7 @@ const Store = {
   },
 
   getCustomerDue(customerId) {
-    return this.db.sales
-      .filter((sale) => sale.cid === customerId)
-      .reduce((sum, sale) => sum + (sale.total - sale.paid), 0);
+    return this.dueByCustomer.get(customerId) || 0;
   },
 };
 
@@ -246,7 +261,7 @@ const BillingModule = {
     });
 
     ['#bDisc', '#bPaid'].forEach((selector) => {
-      $(selector).addEventListener('input', () => this.render());
+      $(selector).addEventListener('input', () => this.renderCart());
     });
 
     $('#bClear').addEventListener('click', () => this.resetForm());
@@ -378,14 +393,14 @@ const BillingModule = {
     $('#iHint').textContent = '';
     $('#iName').focus();
 
-    this.render();
+    this.renderCart();
   },
 
   updateCartItem(index, field, rawValue) {
     if (!Store.cart[index]) return;
     if (rawValue === '') {
       Store.cart[index][field] = field === 'qty' ? 1 : 0;
-      this.render();
+      this.renderCart();
       return;
     }
     const parsed = Number(rawValue);
@@ -396,12 +411,12 @@ const BillingModule = {
     } else {
       Store.cart[index].price = Math.max(0, parsed);
     }
-    this.render();
+    this.renderCart();
   },
 
   removeCartItem(index) {
     Store.cart.splice(index, 1);
-    this.render();
+    this.renderCart();
   },
 
   calculateTotals() {
@@ -502,8 +517,12 @@ const BillingModule = {
   },
 
   render() {
-    this.syncEditUi();
+    this.renderLists();
+    this.renderCart();
+  },
 
+  // Autocomplete lists (customers / products): rebuilt only when the bill tab is shown
+  renderLists() {
     $('#nameList').innerHTML = Store.db.customers
       .map((c) => `<option value="${Utils.escapeHtml(c.name)}" label="${Utils.escapeHtml(c.phone || '')}">`)
       .join('');
@@ -517,6 +536,11 @@ const BillingModule = {
           `<option value="${Utils.escapeHtml(p.name)}" label="${Utils.currency(p.sell)} (Stock: ${Utils.number(p.stock)})">`
       )
       .join('');
+  },
+
+  // Cart + totals: cheap, rebuilt on every keystroke
+  renderCart() {
+    this.syncEditUi();
 
     $('#cartCount').textContent = `${Utils.number(Store.cart.length)} items`;
 
@@ -745,9 +769,7 @@ const CustomerModule = {
     tbody.innerHTML = Store.db.customers
       .map((cust, idx) => {
         const due = Store.getCustomerDue(cust.id);
-        const totalBought = Store.db.sales
-          .filter((s) => s.cid === cust.id)
-          .reduce((sum, s) => sum + s.total, 0);
+        const totalBought = Store.boughtByCustomer.get(cust.id) || 0;
 
         return `
         <tr>
@@ -942,7 +964,14 @@ const ReportModule = {
       return;
     }
 
-    tbody.innerHTML = Store.db.sales
+    const visibleSales = Store.db.sales.slice(0, Store.reportLimit);
+    const remaining = Store.db.sales.length - visibleSales.length;
+    const moreRow =
+      remaining > 0
+        ? `<tr><td colspan="5" class="center"><button type="button" class="btn btn-secondary btn-sm" onclick="ReportModule.showMore()">Show more (${Utils.number(remaining)} older bills)</button></td></tr>`
+        : '';
+
+    tbody.innerHTML = visibleSales
       .map((sale, idx) => {
         const due = sale.total - sale.paid;
         const custLabel = (sale.cust && (sale.cust.name || sale.cust.phone)) || 'Walk-in customer';
@@ -959,7 +988,12 @@ const ReportModule = {
           </td>
         </tr>`;
       })
-      .join('');
+      .join('') + moreRow;
+  },
+
+  showMore() {
+    Store.reportLimit += 100;
+    this.render();
   },
 };
 
@@ -984,8 +1018,8 @@ const BackupModule = {
   async run(btn) {
     btn.disabled = true;
     try {
-      await API.backup();
-      Utils.showToast('Backup created (in the backups folder next to shop.db).');
+      const result = await API.backup();
+      Utils.showToast(`Backup created in: ${result.dir}`, 7000);
     } catch (err) {
       Utils.showToast(err.message);
     } finally {
@@ -1008,11 +1042,14 @@ const App = {
     this.renderAll();
   },
 
+  // Only the tab that is on screen is rendered; switchTab() renders the others when opened
   renderAll() {
-    BillingModule.render();
-    CustomerModule.render();
-    InventoryModule.render();
-    ReportModule.render();
+    const active = document.querySelector('.tab-section.active');
+    const id = active ? active.id : 'bill';
+    if (id === 'cust') CustomerModule.render();
+    else if (id === 'stock') InventoryModule.render();
+    else if (id === 'report') ReportModule.render();
+    else BillingModule.render();
   },
 };
 

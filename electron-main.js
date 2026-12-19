@@ -1,8 +1,39 @@
 'use strict';
 const { app, BrowserWindow, dialog } = require('electron');
+const fs = require('fs');
+const path = require('path');
+
+// Software rendering is usually faster and more stable on old PCs with weak or outdated GPU drivers.
+// Must be called before the app is ready.
+app.disableHardwareAcceleration();
 
 let mainWindow = null;
 let backendStarted = false;
+
+// Errors are written to error.log next to the .exe (or in the app data folder),
+// so a problem on another computer can be diagnosed instead of failing silently.
+function logError(err) {
+  try {
+    const dir = process.env.PORTABLE_EXECUTABLE_DIR || app.getPath('userData');
+    fs.mkdirSync(dir, { recursive: true });
+    const text = err && err.stack ? err.stack : String(err);
+    fs.appendFileSync(path.join(dir, 'error.log'), `[${new Date().toISOString()}] ${text}\n`);
+  } catch (_) {
+    /* ignore logging problems */
+  }
+}
+
+function showFatal(err) {
+  logError(err);
+  try {
+    dialog.showErrorBox('Shop Management System', String((err && err.message) || err));
+  } catch (_) {
+    /* ignore */
+  }
+}
+
+process.on('uncaughtException', (err) => showFatal(err));
+process.on('unhandledRejection', (err) => logError(err));
 
 async function startBackend() {
   const { start } = require('./server');
@@ -20,7 +51,7 @@ async function createWindow() {
   try {
     ({ port } = await startBackend());
   } catch (err) {
-    dialog.showErrorBox('Shop Management System', 'Could not start the server:\n' + err.message);
+    showFatal(new Error('Could not start the server: ' + ((err && err.message) || err)));
     app.quit();
     return;
   }
@@ -30,9 +61,11 @@ async function createWindow() {
     height: 800,
     title: 'Shop Management System',
     autoHideMenuBar: true,
-    webPreferences: { nodeIntegration: false, contextIsolation: true },
+    webPreferences: { nodeIntegration: false, contextIsolation: true, spellcheck: false },
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('did-fail-load', (_e, code, desc) => logError(`Page failed to load: ${code} ${desc}`));
+  mainWindow.webContents.on('render-process-gone', (_e, details) => logError(`Renderer crashed: ${details && details.reason}`));
   mainWindow.loadURL(`http://127.0.0.1:${port}`);
 }
 
@@ -50,7 +83,7 @@ if (!gotLock) {
     }
   });
 
-  app.whenReady().then(createWindow);
+  app.whenReady().then(createWindow).catch(showFatal);
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
