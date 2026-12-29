@@ -207,7 +207,7 @@ const test = async (name, fn) => {
     assert.strictEqual(nf.status, 404);
     assert.ok(nf.data.error);
   });
-
+`
   await test('index page (index.html) is served', async () => {
     const res = await fetch(base + '/');
     assert.strictEqual(res.status, 200);
@@ -218,3 +218,5 @@ const test = async (name, fn) => {
   require('../database').close();
   console.log(`\n${passed} tests passed${process.exitCode ? ' — some failed!' : ' ✔'}`);
 })();
+
+

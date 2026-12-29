@@ -884,3 +884,54 @@ input:focus, select:focus {
     color: #c81919 !important;
   }
 }
+
+/* ==========================================================================
+   10. PREMIUM PAYMENT STATUS STAMP (RECEIPT FOOTER)
+   ========================================================================== */
+.inv-payment-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin: 16px 12px 4px;
+  padding: 8px 10px 6px;
+  min-height: 54px;
+}
+
+.inv-payment-stamp {
+  display: inline-block;
+  padding: 7px 20px;
+  border: 3px double #c81919;
+  border-radius: 7px;
+  color: #c81919;
+  font-family: Arial, sans-serif;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  line-height: 1.2;
+  text-align: center;
+  transform: rotate(-7deg);
+  background: transparent;
+  opacity: 0.96;
+}
+
+.inv-payment-stamp.paid,
+.inv-payment-stamp.unpaid {
+  color: #c81919;
+  border-color: #c81919;
+}
+
+@media print {
+  .inv-payment-footer {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .inv-payment-stamp,
+  .inv-payment-stamp.paid,
+  .inv-payment-stamp.unpaid {
+    color: #c81919 !important;
+    border-color: #c81919 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

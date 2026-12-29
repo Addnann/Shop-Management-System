@@ -456,7 +456,7 @@ const BillingModule = {
     $('#cartHeading').textContent = isEditing ? `Memo / Bill #${Store.editingSaleId} (Editing)` : 'Current Memo / Bill';
     $('#bSave').textContent = isEditing ? 'Update' : 'Save';
     $('#bSavePrint').innerHTML = isEditing
-      ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>Update &amp; Print`
+      ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>Update &amp; Print`
       : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>Save &amp; Print`;
   },
 
@@ -594,6 +594,7 @@ const BillingModule = {
 /* ==========================================================================
    5. RECEIPT & PRINTING MODULE
    ========================================================================== */
+
 const ReceiptModule = {
   init() {
     $('#bPrint').addEventListener('click', () => this.print());
@@ -604,16 +605,27 @@ const ReceiptModule = {
 
   show(sale) {
     const cust = sale.cust || {};
-    const due = Math.max(0, Number(sale.total || 0) - Number(sale.paid || 0));
+    const saleTotal = Math.max(0, Number(sale.total) || 0);
+    const paidAmount = Math.max(0, Number(sale.paid) || 0);
+    const due = Math.max(0, Math.round((saleTotal - paidAmount) * 100) / 100);
     const dueText = due < 0.005 ? '0' : Utils.amount(due);
 
-    // Total = sum of all item amounts (before discount); sale.total is the amount after discount
+    // A bill is PAID only when its remaining balance is zero.
+    const paymentStatus = due < 0.005 ? 'PAID' : 'UNPAID';
+    const saleItems = Array.isArray(sale.items) ? sale.items : [];
+
+    // Total = sum of all item amounts (before discount)
     const itemsTotal = Math.round(
-      sale.items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || 0), 0) * 100
+      saleItems.reduce(
+        (sum, item) =>
+          sum + Number(item.price || 0) * Number(item.qty || 0),
+        0
+      ) * 100
     ) / 100;
+
     const discount = Math.max(0, Number(sale.disc || 0));
 
-    const rowsHtml = sale.items
+    const rowsHtml = saleItems
       .map(
         (item, idx) => `
       <tr class="item-row">
@@ -675,7 +687,7 @@ const ReceiptModule = {
           </tr>
           <tr class="inv-summary-row">
             <td class="inv-summary-label">Paid:</td>
-            <td class="inv-summary-val">${Utils.amount(sale.paid)}</td>
+            <td class="inv-summary-val">${Utils.amount(paidAmount)}</td>
           </tr>
           <tr class="inv-summary-row">
             <td class="inv-summary-label">Due</td>
@@ -692,6 +704,12 @@ const ReceiptModule = {
       </div>
 
       <div class="inv-thank-you">Thank You</div>
+
+      <div class="inv-payment-footer">
+        <span class="inv-payment-stamp ${paymentStatus.toLowerCase()}" aria-label="Payment status: ${paymentStatus}">
+          ${paymentStatus}
+        </span>
+      </div>
     `;
 
     const panel = $('#receiptPanel');
@@ -700,7 +718,7 @@ const ReceiptModule = {
   },
 
   print() {
-    window.print(); // paper size (A4) is set in style.css via @page
+    window.print();
   },
 };
 
