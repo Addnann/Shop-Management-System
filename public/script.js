@@ -594,7 +594,6 @@ const BillingModule = {
 /* ==========================================================================
    5. RECEIPT & PRINTING MODULE
    ========================================================================== */
-
 const ReceiptModule = {
   init() {
     $('#bPrint').addEventListener('click', () => this.print());
@@ -605,26 +604,22 @@ const ReceiptModule = {
 
   show(sale) {
     const cust = sale.cust || {};
-    const due = Math.max(
-      0,
-      Number(sale.total || 0) - Number(sale.paid || 0)
-    );
-
+    const due = Math.max(0, Number(sale.total || 0) - Number(sale.paid || 0));
     const dueText = due < 0.005 ? '0' : Utils.amount(due);
 
-    // Automatically calculate payment status
-    const paymentStatus = due < 0.005 ? 'PAID' : 'UNPAID';
-
-    // Total = sum of all item amounts (before discount)
+    // Total = sum of all item amounts (before discount); sale.total is the amount after discount
     const itemsTotal = Math.round(
-      sale.items.reduce(
-        (sum, item) =>
-          sum + Number(item.price || 0) * Number(item.qty || 0),
-        0
-      ) * 100
+      sale.items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || 0), 0) * 100
     ) / 100;
-
     const discount = Math.max(0, Number(sale.disc || 0));
+
+    // Payment status stamp: PAID (nothing due), PARTIAL (some paid, some due), UNPAID (nothing paid)
+    const status =
+      due < 0.005
+        ? { label: 'PAID', cls: 'paid' }
+        : Number(sale.paid || 0) > 0.005
+          ? { label: 'PARTIAL', cls: 'partial' }
+          : { label: 'UNPAID', cls: 'unpaid' };
 
     const rowsHtml = sale.items
       .map(
@@ -646,13 +641,6 @@ const ReceiptModule = {
           <span class="brand-blue">${Utils.escapeHtml(SHOP_INFO.brandBlue)}</span>
         </div>
         <div class="inv-date">Date: ${Utils.escapeHtml(Utils.formatShortDate(sale.date))}</div>
-      </div>
-
-      <!-- Automatic Payment Status Stamp -->
-      <div class="inv-payment-status">
-        <span class="inv-payment-stamp ${paymentStatus.toLowerCase()}">
-          ${paymentStatus}
-        </span>
       </div>
 
       <div class="inv-meta">
@@ -685,7 +673,9 @@ const ReceiptModule = {
         <tbody>
           ${rowsHtml}
           <tr class="inv-summary-row">
-            <td colspan="3" rowspan="4" class="inv-blank-cell"></td>
+            <td colspan="3" rowspan="4" class="inv-blank-cell">
+              <div class="inv-stamp inv-stamp-${status.cls}">${status.label}</div>
+            </td>
             <td class="inv-summary-label">Total</td>
             <td class="inv-summary-val">${Utils.amount(itemsTotal)}</td>
           </tr>
@@ -720,7 +710,7 @@ const ReceiptModule = {
   },
 
   print() {
-    window.print();
+    window.print(); // paper size (A4) is set in style.css via @page
   },
 };
 
