@@ -701,7 +701,7 @@ const ReceiptModule = {
         </div>
       </div>
 
-      <div class="inv-thank-you">Thank You</div>
+      <div class="inv-thank-you">May Allah reward you with goodness.</div>
     `;
 
     const panel = $('#receiptPanel');
