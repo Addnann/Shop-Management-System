@@ -684,7 +684,7 @@ const ReceiptModule = {
             <td class="inv-summary-val">${Utils.amount(discount)}</td>
           </tr>
           <tr class="inv-summary-row">
-            <td class="inv-summary-label">Paid:</td>
+            <td class="inv-summary-label">Paid</td>
             <td class="inv-summary-val">${Utils.amount(sale.paid)}</td>
           </tr>
           <tr class="inv-summary-row">

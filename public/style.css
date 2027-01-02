@@ -597,10 +597,25 @@ input:focus, select:focus {
   overflow-x: auto;
 }
 
+/* Receipt digits (0-9) use Times New Roman; all other text keeps Georgia */
+@font-face {
+  font-family: "ReceiptDigits";
+  src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Times New Roman MT");
+  font-weight: 400;
+  unicode-range: U+0030-0039;
+}
+
+@font-face {
+  font-family: "ReceiptDigits";
+  src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Times New Roman MT Bold");
+  font-weight: 700;
+  unicode-range: U+0030-0039;
+}
+
 .invoice-sheet {
   background: #ffffff;
   color: #111827;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "ReceiptDigits", Georgia, "Times New Roman", serif;
   width: 100%;
   max-width: 760px;
   padding: 32px 38px 28px;
